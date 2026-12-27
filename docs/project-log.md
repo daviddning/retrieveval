@@ -497,3 +497,87 @@ Open / next:
 Artifacts to cite: eval sha 34f18e37..., snapshot commit 8f62d01e..., content hash
 8a60e19d..., results/benchmark_v1.json, results/generation_v1.json,
 eval/judge_validation_summary.json, eval/baselines/v1.json.
+
+---
+
+## 13. Long-context study — pre-registered protocol (2026-12-26)
+
+Question: at matched token budgets, does selection intelligence (retrieval)
+beat selection by brute force (stuffing)? Separately: does extraction survive
+at large pile depths (RULER's advertised-vs-effective gap, measured on real QA
+with a validated judge rather than synthetic needles)?
+
+### Model and route (v2; v1 numbers remain deepseek-flash history)
+
+- `z-ai/glm-5.3:free` via OpenRouter, free route served by Decart; window
+  1,048,576 tokens (verified via OpenRouter's models API). Mandatory
+  reasoning: max_tokens budgets thinking + answer (answerer 2500, judge 2000),
+  temperature 0.
+- Free-tier limits: 20 req/min, 1000 req/day. The study is ~4-5k calls, so
+  it is scheduled across quota days in the priority order below. Measured:
+  rate-limited failures barely burn daily quota (~1 counted per 2 failures).
+- Cost axis: actual spend is $0 on the free route and there is no prompt
+  caching, so the frontier reports actual TOKEN counts (per-call API usage);
+  reference $ at list prices is illustrative only.
+- Answerer prompt order changed vs v1: passages before question (cacheable
+  prefix; long-context convention). All v2 arms share it. v2 numbers are
+  glm-5.3 end-to-end and comparable only within v2.
+
+### Arms (same frozen 150 questions, same judge)
+
+| arm | passages | presence guaranteed by | n |
+|---|---|---|---|
+| hybrid-5 (anchor) | hybrid top-5 | ranking (v1 recall@5 0.878) | 150 |
+| hybrid-k50 / k200 | hybrid top-50/200 | ranking coverage | 150 |
+| random-32k/128k/512k/1m | one seeded shared corpus draw | luck (~ budget/corpus); recorded per question | 150 |
+| oracle-5k | gold + ~4K filler | construction (CONTROL; uses answer key) | 120 |
+| oracle-1m | gold at start/middle/end depth in 1M pile | construction (CONTROL) | 120, positions rotate by index |
+| scan-1m | 4 corpus-ordered parts @ ~950K; map per part + reduce | whole corpus (4 x ~950K covers 3.35M) | 150 |
+
+- Budgets are estimated tokens (chars/4), used ONLY to size piles; analysis
+  uses each call's actual `usage.prompt_tokens`.
+- Seeds: `<arm>-20261226` (+ question id for oracle piles); recorded in rows.
+- Traps run in hybrid/random/scan arms (false-confidence measurement);
+  oracle arms exclude them (no needle exists).
+- Scan aggregation (pre-registered): answer once per part; one reduce step
+  (REDUCE_SYSTEM) merges candidates; overall NOT_IN_CORPUS only if every
+  part refused; per-part refusal recorded; the reduced answer is judged.
+- Judge for long-context rows sees the passages the answer actually cited
+  (`judge_ids`) — full-pile grading is infeasible at 1M tokens per judgment.
+  Faithfulness/citation_ok grade against cited passages; correctness
+  compares to the gold answer; refusal detection unchanged. Retriever arms
+  are unchanged (judge sees all shown passages).
+
+### Step-gates (each must pass before the next runs)
+
+1. Smoke: chat + answer + judge succeed through the free route.
+2. Judge re-validation (scripts/validate_judge.py) on the 20 hand-labelled
+   rows: overall agreement >= 0.85 required to trust the v2 judge.
+3. Anchor: hybrid-5 answer + judge over 150; correctness recorded.
+4. oracle-5k sanity: correctness must be ~1.0, else the contract or judge
+   is broken at small piles — fix before anything else runs.
+5. Then in order: scan-1m, oracle-1m, hybrid-k50/k200, random-128k/1m,
+   then the 512k/32k rungs as quota allows.
+
+### Pre-registered predictions
+
+- oracle-5k ~= 1.0 (sanity).
+- oracle-1m < oracle-5k: extraction degrades with pile size/depth.
+- hybrid-5 keeps best accuracy-per-token at small budgets; big-pile arms win
+  only on marginal cost per question after the first call.
+- random arms: correctness tracks gold-inclusion; bluffing rises with pile
+  size ("it must be in here somewhere").
+- scan: ~ oracle-at-950K minus aggregation losses; traps get 4 chances to
+  bluff per question, so false confidence should exceed single-pile arms.
+- Multi-hop gold pairs landing in different scan parts test the reduce
+  step; reported separately.
+
+### Analysis plan
+
+Per arm: correctness (120), false confidence (30), refusal rate, actual
+mean prompt/completion tokens, gold-inclusion, tokens per question and per
+correct answer (reference $ at list prices). Oracle by depth. Scan per-part
+refusal. Two cost views: cold-start vs steady-state marginal. Results to
+results/longcontext_v1.json + table here + README update. Bootstrap CIs
+deferred to the stats milestone; per-question outcomes stored now so they
+are computable retroactively.
