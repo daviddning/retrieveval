@@ -79,5 +79,99 @@
     "correct": 25
    }
   }
+ },
+ "scan-1m": {
+  "n_answerable": 120,
+  "n_traps": 30,
+  "correct_rate": 0.925,
+  "answered_rate": 0.9333333333333333,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 206684.5,
+  "completion_tokens_per_q": 119.67333333333333,
+  "tokens_per_correct": 279465.0990990991,
+  "reference_prompt_usd": 4.65040125,
+  "n_judge_calls": 112,
+  "n_mechanical_verdicts": 38,
+  "by_gold_present": {
+   "present": {
+    "n": 120,
+    "correct": 111,
+    "refused": 8
+   }
+  },
+  "scan": {
+   "reduce_calls": 27
+  }
+ },
+ "hybrid-k200": {
+  "n_answerable": 50,
+  "n_traps": 25,
+  "correct_rate": 0.98,
+  "answered_rate": 1.0,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 103084.78666666667,
+  "completion_tokens_per_q": 58.61333333333334,
+  "tokens_per_correct": 157872.55102040817,
+  "reference_prompt_usd": 1.15970385,
+  "n_judge_calls": 50,
+  "n_mechanical_verdicts": 25
+ },
+ "random-128k": {
+  "n_answerable": 50,
+  "n_traps": 25,
+  "correct_rate": 0.06,
+  "answered_rate": 0.08,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 124493.22666666667,
+  "completion_tokens_per_q": 19.453333333333333,
+  "tokens_per_correct": 3112817.0,
+  "reference_prompt_usd": 1.4005488,
+  "n_judge_calls": 5,
+  "n_mechanical_verdicts": 70,
+  "by_gold_present": {
+   "absent": {
+    "n": 50,
+    "correct": 3,
+    "refused": 46
+   }
+  }
+ },
+ "hybrid-k50": {
+  "n_answerable": 50,
+  "n_traps": 25,
+  "correct_rate": 1.0,
+  "answered_rate": 1.0,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 60521.45333333333,
+  "completion_tokens_per_q": 56.81333333333333,
+  "tokens_per_correct": 90867.4,
+  "reference_prompt_usd": 0.68086635,
+  "n_judge_calls": 50,
+  "n_mechanical_verdicts": 25
+ },
+ "random-1m": {
+  "n_answerable": 50,
+  "n_traps": 25,
+  "correct_rate": 0.5,
+  "answered_rate": 0.5,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 961673.92,
+  "completion_tokens_per_q": 33.06666666666667,
+  "tokens_per_correct": 2885120.96,
+  "reference_prompt_usd": 10.818831600000001,
+  "n_judge_calls": 26,
+  "n_mechanical_verdicts": 49,
+  "by_gold_present": {
+   "absent": {
+    "n": 41,
+    "correct": 16,
+    "refused": 25
+   },
+   "present": {
+    "n": 9,
+    "correct": 9,
+    "refused": 0
+   }
+  }
  }
 }

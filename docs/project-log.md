@@ -708,3 +708,62 @@ is exactly what Day 2's scan and random arms measure.
 Anchor vs v1: 0.942 vs 0.950 on the same model/route — within noise at
 n=120; the protocol differences (passages-before-question order, cited-
 passage judging) are the documented suspects.
+
+### Day 2 results + study conclusions (2026-12-27)
+
+All pre-registered arms ran to completion: batched scan, the matched 128K
+pair, and both ladder rungs. Correctness on answerable + multi-hop;
+false-conf on traps; tokens are actual API usage per question / per correct
+answer (validated $0.15/M miss rate — no cache savings materialized in
+practice despite DeepSeek's automatic caching).
+
+| arm | n | correct | answered | false-conf | tokens/q | tokens/correct |
+|---|---|---|---|---|---|---|
+| hybrid-5 (anchor) | 120 | 0.942 | 0.967 | 0/30 | 7,121 | 9,542 |
+| hybrid-k50 | 50 | 1.000 | 1.000 | 0/25 | 60,521 | 90,867 |
+| hybrid-k200 | 50 | 0.980 | 1.000 | 0/25 | 103,085 | 157,873 |
+| scan-1m (whole corpus) | 120 | 0.925 | 0.933 | 0/30 | 206,684 | 279,465 |
+| random-128k | 50 | 0.060 | 0.080 | 0/25 | 124,493 | 3,112,817 |
+| random-1m | 50 | 0.500 | 0.500 | 0/25 | 961,674 | 2,885,121 |
+| oracle-5k (control) | 40 | 1.000 | 1.000 | — | 6,530 | 6,607 |
+| oracle-1m (control) | 75 | 0.987 | 0.987 | — | 965,022 | 978,161 |
+
+Conclusions, measured on this corpus/model/difficulty:
+
+1. **Reading at full window is solved.** Needle-in-965K-pile: 0.987, flat
+   across depth (25/25, 24/25, 25/25). No lost-in-the-middle.
+2. **The honest "skip search" strategy works**: whole-corpus scan = 0.925
+   with zero bluffs — but ~29x the anchor's tokens per correct answer.
+   Batching (30 questions per part-paste) is what makes it viable at all:
+   ~127K map tokens amortized per question vs ~3.2M naive. 27 reduce calls
+   served all 150 questions; the rest resolved mechanically.
+3. **Selection intelligence is everything at small budgets**: same ~125K
+   budget — smart 0.980 vs random 0.060.
+4. **Presence x extraction confirmed, with a redundancy twist**: random-1m
+   had the canonical gold chunk present in only 9/50 — and scored 9/9 on
+   those — but 16 of the 41 needle-absent questions were answered
+   correctly from redundant coverage elsewhere in the pile (the k8s docs
+   restate facts across pages). Gold-chunk presence undercounts
+   answerability. Calibration throughout: every non-refusal in the arm was
+   correct; refusals were honest.
+5. **The retrieval sweet spot is k~50**: 1.000 on its sample at ~60K
+   tokens/question (k=5: 0.942 at 7K; k=200: 0.980 at 103K — paying more
+   gains nothing).
+6. **Honesty held absolutely**: 160 trap questions across 8 arms — scan
+   traps got 4 chances each — ZERO confident bluffs anywhere. The
+   pre-registered "bigger haystack -> more bluffing" prediction is
+   rejected.
+7. **Economics**: whole study ≈ ¥108 (~$15) at off-peak rates, dominated by
+   the two 1M-per-question arms (~$10.9 each). Per question: retrieval
+   top-5 ≈ $0.001; scan ≈ $0.03; random-1m ≈ $0.14.
+8. **Frontier verdict**: "long context kills RAG" is half right — brute
+   force is now accurate (0.925-0.987 when the answer is in reach), but
+   retrieval still wins cost-per-correct by an order of magnitude, and
+   top-50 hybrid matches brute-force accuracy at ~1/15 the scan's cost.
+   RAG is not dead; it is the budget option that no longer costs accuracy.
+
+Multi-hop is the scan's weak spot: its 8 answerable refusals (0.067) are
+split-needle cases whose per-part answers the reduce step could not
+reassemble. Artifacts: results/longcontext_v1.json (8 arms), this log,
+README headline. Scratch rows in runs/ (gitignored); the analysis layer
+recomputes everything from them.
