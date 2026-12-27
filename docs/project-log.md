@@ -612,3 +612,28 @@ Revised budget (~): validation 20; anchor 260; oracle-5k 80; scan 160;
 oracle-1m 175; hybrid-k50/k200 280; random-128k/1m 190 -> about 1,165
 calls: one quota day, ~2-4h wall-clock at 20 req/min once the free pool
 admits requests.
+
+### v2.2 amendment — day split (2026-12-26, approved before Day 1 runs)
+
+Execution split across quota days at ~500 calls each (approved by David
+before any arm ran).
+
+Day 1 (~540): smoke; judge re-validation (gate: overall agreement >= 0.85);
+anchor hybrid-5, full 150 questions; oracle-5k sanity, 40 questions (gate:
+correct rate >= 0.85, else stop and fix before anything else); oracle-1m,
+90 questions. Day 2 (~427 + optional rungs, after the 16:00 PST reset):
+scan-1m, full 150; hybrid-k200 + random-128k (the matched ~128K smart-vs-
+dumb pair, 75 questions each); optional random-1m / hybrid-k50 if the
+fresh quota allows.
+
+One order swap vs v2.1: oracle-1m runs on Day 1, before scan-1m. Both are
+gated by the oracle-5k sanity result, so nothing runs unvalidated; the
+swap exists to balance the daily call budgets.
+
+Deferred, not deleted: hybrid-k50, random-1m, the 512k/32k rungs, and the
+v2 bm25/dense/rerank generation anchors.
+
+Execution notes: --workers 3 against the 20/min free-route cap; the pool
+patrol auto-fires smoke + judge re-validation on first admission, then the
+Day 1 orchestrator runs anchor -> oracle-5k (gate) -> oracle-1m -> report
+-> analysis snapshot, fail-fast at each step, sequential.
