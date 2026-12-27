@@ -660,3 +660,11 @@ route as v1. Pre-registered before any v2 call:
   passage judging for long-context rows, mechanical refusal verdicts.
 - The OpenRouter/glm-5.3:free episode (mandatory reasoning; shared-pool
   saturation) is retained above as the documented reason for this revert.
+
+Post-crash note (2026-12-27): the first oracle-1m attempt died on a server
+disconnect (RemoteDisconnected, not in the client's retry list; fixed —
+network errors now retry, socket timeout raised to 600s). Token calibration
+performed on a 600-chunk sample: 4.467 chars/token measured (estimate was
+4.0), so 1M-budget piles are true ~1M-token piles. The crashed attempt's
+partial oracle-1m calls were lost (answers write at phase end); completed
+phases (validation, anchor, oracle-5k) were unaffected.

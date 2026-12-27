@@ -4,10 +4,13 @@ deepseek-flash by default, thinking disabled (fast, cheap, deterministic
 answers). Usage (tokens, served model, provider) is captured per call for
 the cost-accuracy study. Key/base URL come from DEEPSEEK_API_KEY /
 DEEPSEEK_BASE_URL, from the environment or the repo .env (gitignored).
+Network-level failures (server disconnects on huge prompts, resets, DNS)
+retry like any other transient error.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import time
@@ -53,11 +56,14 @@ def chat(
     thinking: bool = False,
     attempts: int = 3,
     usage_out: dict | None = None,
+    timeout: float = 600.0,
 ) -> str:
     """Return the assistant message content for a chat completion.
 
     If usage_out is given, it is filled with the response's usage block plus
     the served model and provider (for cost accounting and reproducibility).
+    timeout is the socket timeout: million-token prefills can take minutes
+    before the first response byte, so the default is generous.
     """
     payload = {
         "model": model,
@@ -84,7 +90,7 @@ def chat(
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             if usage_out is not None:
                 usage_out.clear()
@@ -106,8 +112,8 @@ def chat(
                 time.sleep(_retry_after(exc))
                 continue
         except (
-            urllib.error.URLError,
-            TimeoutError,
+            OSError,  # URLError, timeouts, resets, RemoteDisconnected, DNS...
+            http.client.HTTPException,
             json.JSONDecodeError,
             KeyError,
             IndexError,

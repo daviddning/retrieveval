@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import random
 
-CHARS_PER_TOKEN = 4.0  # default; recalibrated against the probe's actual usage
+# Measured 2026-12-27 against deepseek-flash on a 600-chunk corpus sample:
+# 1,776,672 chars -> 397,765 prompt tokens = 4.467 chars/token.
+CHARS_PER_TOKEN = 4.467
 
 
 def estimate_tokens(text: str) -> int:
