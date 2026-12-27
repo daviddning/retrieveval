@@ -680,3 +680,31 @@ The 400 rejections billed nothing. Client now fails fast on deterministic
 succeeded on ~10+ calls before the disconnect — that partial spend (~¥13)
 was lost with it; the arm's budget definition reverts to what attempt 1
 actually measured.
+
+### Day 1 results (2026-12-27, deepseek-flash, all gates passed)
+
+Judge re-validation: 0.975 overall (39/40 vs the 20 hand-labelled rows;
+correct 19/20, refused 20/20) — clears the 0.85 gate; comparable to v1's
+0.969 on the same model and route.
+
+| arm | n | correct | refused | traps | false-conf | tokens/question |
+|---|---|---|---|---|---|---|
+| hybrid-5 (v2 anchor) | 120 | 0.942 | 0.033 | 30 | 0.000 | ~7,121 |
+| oracle-5k (sanity) | 40 | 1.000 | 0.000 | — | — | ~6,530 |
+| oracle-1m (extraction) | 75 | 0.987 | 0.013 | — | — | ~965,022 |
+
+Headline: **extraction survives the full window.** With the needle
+placed in a ~965K-token pile, correctness is 74/75 = 0.987 and flat across
+depth — start 25/25, middle 24/25, end 25/25. No lost-in-the-middle at
+all; the single miss is an honest refusal, not a hallucination. On this
+corpus and difficulty, deepseek-flash's advertised 1M context is fully
+effective on real QA, not just synthetic needles.
+
+The anchor comparison: the oracle pays ~136x the anchor's tokens per
+question (965K vs 7.1K) for +0.045 correctness (0.987 vs 0.942). Whether
+that gap survives when the model must FIND the needle itself (no oracle)
+is exactly what Day 2's scan and random arms measure.
+
+Anchor vs v1: 0.942 vs 0.950 on the same model/route — within noise at
+n=120; the protocol differences (passages-before-question order, cited-
+passage judging) are the documented suspects.

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-REFERENCE_USD_PER_MTOK_PROMPT = 0.075  # z-ai/glm-5.3-flash paid route, 2026-12 list
+# DeepSeek API input price, cache MISS, off-peak (weekends are fully
+# off-peak), 2026-12: $0.15 per 1M prompt tokens (cache hits are $0.003).
+# Used only for reference dollars; the primary cost axis is actual tokens.
+REFERENCE_USD_PER_MTOK_PROMPT = 0.15
 
 
 def _tok(usage: dict | None, key: str) -> int:

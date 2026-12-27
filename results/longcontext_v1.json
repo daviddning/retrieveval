@@ -1,0 +1,83 @@
+{
+ "hybrid-5": {
+  "n_answerable": 120,
+  "n_traps": 30,
+  "correct_rate": 0.9416666666666667,
+  "answered_rate": 0.9666666666666667,
+  "false_confidence_rate": 0.0,
+  "prompt_tokens_per_q": 7121.18,
+  "completion_tokens_per_q": 66.99333333333334,
+  "tokens_per_correct": 9541.823008849558,
+  "reference_prompt_usd": 0.16022655,
+  "n_judge_calls": 118,
+  "n_mechanical_verdicts": 32
+ },
+ "oracle-5k": {
+  "n_answerable": 40,
+  "n_traps": 0,
+  "correct_rate": 1.0,
+  "answered_rate": 1.0,
+  "false_confidence_rate": null,
+  "prompt_tokens_per_q": 6530.325,
+  "completion_tokens_per_q": 76.5,
+  "tokens_per_correct": 6606.825,
+  "reference_prompt_usd": 0.03918194999999999,
+  "n_judge_calls": 40,
+  "n_mechanical_verdicts": 0,
+  "by_gold_present": {
+   "present": {
+    "n": 40,
+    "correct": 40,
+    "refused": 0
+   }
+  },
+  "by_position": {
+   "start": {
+    "n": 14,
+    "correct": 14
+   },
+   "middle": {
+    "n": 13,
+    "correct": 13
+   },
+   "end": {
+    "n": 13,
+    "correct": 13
+   }
+  }
+ },
+ "oracle-1m": {
+  "n_answerable": 75,
+  "n_traps": 0,
+  "correct_rate": 0.9866666666666667,
+  "answered_rate": 0.9866666666666667,
+  "false_confidence_rate": null,
+  "prompt_tokens_per_q": 965022.3066666666,
+  "completion_tokens_per_q": 96.26666666666667,
+  "tokens_per_correct": 978160.7162162162,
+  "reference_prompt_usd": 10.85650095,
+  "n_judge_calls": 74,
+  "n_mechanical_verdicts": 1,
+  "by_gold_present": {
+   "present": {
+    "n": 75,
+    "correct": 74,
+    "refused": 1
+   }
+  },
+  "by_position": {
+   "start": {
+    "n": 25,
+    "correct": 25
+   },
+   "middle": {
+    "n": 25,
+    "correct": 24
+   },
+   "end": {
+    "n": 25,
+    "correct": 25
+   }
+  }
+ }
+}

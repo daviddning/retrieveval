@@ -66,16 +66,20 @@ def main() -> int:
     results_path.write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
     print("wrote", results_path)
 
+    def fmt(value, spec: str) -> str:
+        return format(value, spec) if value is not None else "-"
+
     print(
         f"{'arm':14s} {'n':>4s} {'traps':>6s} {'correct':>8s} {'answered':>9s} "
         f"{'falseconf':>10s} {'toks/q':>9s} {'toks/correct':>13s}"
     )
     for arm, s in out.items():
-        tpc = f"{s['tokens_per_correct']:.0f}" if s["tokens_per_correct"] else "-"
+        tpc = fmt(s["tokens_per_correct"], ".0f")
         print(
             f"{arm:14s} {s['n_answerable']:4d} {s['n_traps']:6d} "
-            f"{s['correct_rate']:8.3f} {s['answered_rate']:9.3f} "
-            f"{s['false_confidence_rate']:10.3f} {s['prompt_tokens_per_q']:9.0f} {tpc:>13s}"
+            f"{fmt(s['correct_rate'], '8.3f')} {fmt(s['answered_rate'], '9.3f')} "
+            f"{fmt(s['false_confidence_rate'], '10.3f')} "
+            f"{fmt(s['prompt_tokens_per_q'], '9.0f')} {tpc:>13s}"
         )
     return 0
 
