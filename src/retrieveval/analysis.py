@@ -8,22 +8,34 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-# DeepSeek API input price, cache MISS, off-peak (weekends are fully
-# off-peak), 2026-12: $0.15 per 1M prompt tokens (cache hits are $0.003).
-# Used only for reference dollars; the primary cost axis is actual tokens.
-REFERENCE_USD_PER_MTOK_PROMPT = 0.15
+# DeepSeek API off-peak rates (weekends are fully off-peak), 2026-12.
+PROMPT_MISS_USD_PER_MTOK = 0.15
+PROMPT_HIT_USD_PER_MTOK = 0.003
+COMPLETION_USD_PER_MTOK = 0.60
+# All-miss prompt-only reference; actual cache-aware estimate is emitted separately.
+REFERENCE_USD_PER_MTOK_PROMPT = PROMPT_MISS_USD_PER_MTOK
 
 
-def _tok(usage: dict | None, key: str) -> int:
-    return int(((usage or {}).get("usage") or {}).get(key, 0))
+def _usage_counts(value: dict | None) -> tuple[int, int, int]:
+    """Return prompt, cache-hit prompt, completion tokens from a usage wrapper."""
+    block = (value or {}).get("usage") or {}
+    prompt = int(block.get("prompt_tokens", 0))
+    details = block.get("prompt_tokens_details") or {}
+    hit = int(block.get("prompt_cache_hit_tokens", details.get("cached_tokens", 0)))
+    miss = int(block.get("prompt_cache_miss_tokens", max(0, prompt - hit)))
+    if hit + miss < prompt:
+        miss += prompt - hit - miss
+    return prompt, hit, miss
+
+
+def _completion_tokens(value: dict | None) -> int:
+    return int(((value or {}).get("usage") or {}).get("completion_tokens", 0))
 
 
 def row_tokens(row: dict) -> tuple[int, int]:
     """(prompt, completion) tokens actually spent on this row (answer + judge)."""
-    prompt = _tok(row.get("usage"), "prompt_tokens") + _tok(row.get("judge_usage"), "prompt_tokens")
-    completion = _tok(row.get("usage"), "completion_tokens") + _tok(
-        row.get("judge_usage"), "completion_tokens"
-    )
+    prompt = _usage_counts(row.get("usage"))[0] + _usage_counts(row.get("judge_usage"))[0]
+    completion = _completion_tokens(row.get("usage")) + _completion_tokens(row.get("judge_usage"))
     return prompt, completion
 
 
@@ -32,11 +44,12 @@ def summarize_arm(
     *,
     extra_prompt_per_q: int = 0,
     extra_completion_per_q: int = 0,
+    extra_usage: dict | None = None,
 ) -> dict:
     """One arm's headline metrics from its judged rows.
 
-    extra_*_per_q add per-question token costs carried outside the rows
-    (scan map batches, attributed from runs/meta_<arm>.json).
+    extra_*_per_q support estimated costs carried outside the rows.
+    extra_usage adds an aggregate provider usage block (e.g. scan map batches).
     """
     ans = [r for r in rows if r["slice"] in ("answerable", "multi_hop")]
     traps = [r for r in rows if r["slice"] == "trap"]
@@ -45,8 +58,30 @@ def summarize_arm(
     bluff = sum(1 for r in traps if r["verdict"].get("refused") is False)
 
     prompt = sum(row_tokens(r)[0] for r in rows) + extra_prompt_per_q * len(rows)
-    completion = sum(row_tokens(r)[1] for r in rows) + extra_completion_per_q * len(rows)
+    completion = sum(row_tokens(r)[1] for r in rows)
+    cache_hit = 0
+    cache_miss = 0
+    for row in rows:
+        for source in (row.get("usage"), row.get("judge_usage")):
+            _prompt, hit, miss = _usage_counts(source)
+            cache_hit += hit
+            cache_miss += miss
+    extra_prompt, extra_hit, extra_miss = _usage_counts(extra_usage)
+    prompt += extra_prompt
+    cache_hit += extra_hit
+    cache_miss += extra_miss
+    completion += _completion_tokens(extra_usage)
+    # Legacy per-question extras have no cache metadata; conservatively bill as misses.
+    if extra_prompt_per_q:
+        cache_miss += extra_prompt_per_q * len(rows)
+    if extra_completion_per_q:
+        completion += extra_completion_per_q * len(rows)
     n_ans = len(ans)
+    estimated_billed_usd = (
+        cache_hit * PROMPT_HIT_USD_PER_MTOK
+        + cache_miss * PROMPT_MISS_USD_PER_MTOK
+        + completion * COMPLETION_USD_PER_MTOK
+    ) / 1_000_000
 
     out: dict = {
         "n_answerable": n_ans,
@@ -57,7 +92,11 @@ def summarize_arm(
         "prompt_tokens_per_q": (prompt / len(rows)) if rows else 0,
         "completion_tokens_per_q": (completion / len(rows)) if rows else 0,
         "tokens_per_correct": ((prompt + completion) / correct) if correct else None,
+        "prompt_cache_hit_tokens": cache_hit,
+        "prompt_cache_miss_tokens": cache_miss,
         "reference_prompt_usd": prompt / 1e6 * REFERENCE_USD_PER_MTOK_PROMPT,
+        "estimated_billed_usd_offpeak": estimated_billed_usd,
+        "estimated_billed_usd_per_correct": (estimated_billed_usd / correct) if correct else None,
         "n_judge_calls": sum(1 for r in rows if not r["verdict"].get("mechanical")),
         "n_mechanical_verdicts": sum(1 for r in rows if r["verdict"].get("mechanical")),
     }

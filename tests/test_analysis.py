@@ -38,6 +38,37 @@ def test_summarize_arm_basic() -> None:
     assert s["tokens_per_correct"] == ((1010 + 110 + 110 + 110 + 110) + 5 * 55) / 2
 
 
+def test_cache_aware_billed_cost_includes_scan_sidecar() -> None:
+    row = {
+        "slice": "answerable",
+        "verdict": {"correct": True, "refused": False},
+        "usage": {
+            "usage": {
+                "prompt_tokens": 100,
+                "completion_tokens": 5,
+                "prompt_cache_hit_tokens": 40,
+                "prompt_cache_miss_tokens": 60,
+            }
+        },
+        "judge_usage": {"usage": {"prompt_tokens": 10, "completion_tokens": 5}},
+    }
+    map_usage = {
+        "usage": {
+            "prompt_tokens": 300,
+            "completion_tokens": 50,
+            "prompt_cache_hit_tokens": 100,
+            "prompt_cache_miss_tokens": 200,
+        }
+    }
+    s = summarize_arm([row], extra_usage=map_usage)
+    assert s["prompt_tokens_per_q"] == 410
+    assert s["prompt_cache_hit_tokens"] == 140
+    assert s["prompt_cache_miss_tokens"] == 270
+    expected = (140 * 0.003 + 270 * 0.15 + 60 * 0.60) / 1_000_000
+    assert abs(s["estimated_billed_usd_offpeak"] - expected) < 1e-12
+    assert s["estimated_billed_usd_per_correct"] == s["estimated_billed_usd_offpeak"]
+
+
 def test_summarize_arm_decompositions() -> None:
     rows = [
         {**_row("answerable", {"correct": True, "refused": False}), "gold": {"gold_present": True}},

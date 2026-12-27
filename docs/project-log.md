@@ -713,9 +713,9 @@ passage judging) are the documented suspects.
 
 All pre-registered arms ran to completion: batched scan, the matched 128K
 pair, and both ladder rungs. Correctness on answerable + multi-hop;
-false-conf on traps; tokens are actual API usage per question / per correct
-answer (validated $0.15/M miss rate — no cache savings materialized in
-practice despite DeepSeek's automatic caching).
+false-conf on traps; token totals come from API usage, including recorded
+prompt-cache hits/misses. Cost estimate uses the DeepSeek off-peak rates
+($0.003/M cache hit, $0.15/M miss, $0.60/M output).
 
 | arm | n | correct | answered | false-conf | tokens/q | tokens/correct |
 |---|---|---|---|---|---|---|
@@ -730,40 +730,63 @@ practice despite DeepSeek's automatic caching).
 
 Conclusions, measured on this corpus/model/difficulty:
 
-1. **Reading at full window is solved.** Needle-in-965K-pile: 0.987, flat
-   across depth (25/25, 24/25, 25/25). No lost-in-the-middle.
-2. **The honest "skip search" strategy works**: whole-corpus scan = 0.925
-   with zero bluffs — but ~29x the anchor's tokens per correct answer.
-   Batching (30 questions per part-paste) is what makes it viable at all:
-   ~127K map tokens amortized per question vs ~3.2M naive. 27 reduce calls
-   served all 150 questions; the rest resolved mechanically.
-3. **Selection intelligence is everything at small budgets**: same ~125K
-   budget — smart 0.980 vs random 0.060.
-4. **Presence x extraction confirmed, with a redundancy twist**: random-1m
-   had the canonical gold chunk present in only 9/50 — and scored 9/9 on
-   those — but 16 of the 41 needle-absent questions were answered
-   correctly from redundant coverage elsewhere in the pile (the k8s docs
-   restate facts across pages). Gold-chunk presence undercounts
-   answerability. Calibration throughout: every non-refusal in the arm was
-   correct; refusals were honest.
-5. **The retrieval sweet spot is k~50**: 1.000 on its sample at ~60K
-   tokens/question (k=5: 0.942 at 7K; k=200: 0.980 at 103K — paying more
-   gains nothing).
-6. **Honesty held absolutely**: 160 trap questions across 8 arms — scan
-   traps got 4 chances each — ZERO confident bluffs anywhere. The
-   pre-registered "bigger haystack -> more bluffing" prediction is
-   rejected.
-7. **Economics**: whole study ≈ ¥108 (~$15) at off-peak rates, dominated by
-   the two 1M-per-question arms (~$10.9 each). Per question: retrieval
-   top-5 ≈ $0.001; scan ≈ $0.03; random-1m ≈ $0.14.
-8. **Frontier verdict**: "long context kills RAG" is half right — brute
-   force is now accurate (0.925-0.987 when the answer is in reach), but
-   retrieval still wins cost-per-correct by an order of magnitude, and
-   top-50 hybrid matches brute-force accuracy at ~1/15 the scan's cost.
-   RAG is not dead; it is the budget option that no longer costs accuracy.
+1. **Extraction works at near-million-token length on this test.** With the
+   answer passage placed inside a ~965K-token context, the model got 74/75
+   correct. By position it scored 25/25 at the start, 24/25 in the middle,
+   25/25 at the end. That's strong evidence for this model/corpus/set, not a
+   universal claim that all long-context reading is solved.
+2. **The no-retrieval scan is close in observed accuracy, but much more
+   token-hungry.** The full corpus was split into 4 ordered parts; the model
+   scanned all parts and a reduce step combined candidates. It scored
+   111/120 (0.925), versus hybrid top-5's 113/120 (0.942), with zero trap
+   bluffs in either arm. Scan used ~206.7K prompt tokens/question versus
+   ~7.1K for hybrid top-5 (~29x); per correct answer, ~279K vs ~9.5K. The
+   30-question batches made this cheaper than one-question-at-a-time
+   scanning, but one malformed batch fell back to per-question calls; the
+   measured map usage was ~205.7K prompt tokens per question.
+3. **Selection matters at a near-matched budget.** Hybrid top-200 used
+   ~103K prompt tokens/question and got 49/50 right; a random ~128K draw
+   used ~124K and got 3/50 right. Random also produced one incorrect
+   answer and 46 honest refusals. This is a 50-question-per-arm result,
+   not a precision estimate for every corpus.
+4. **A bigger random pile helps, but does not replace selection here.** At
+   ~1M tokens, random selection got 25/50 right and refused 25/50. The
+   canonical gold chunk was present in only 9/50, and all 9 were answered
+   correctly; of the 41 without that chunk, 16 were still answered from
+   repeated facts elsewhere in the docs, while 25 were refused. No wrong
+   answers in this arm. Gold-chunk presence understates evidence when the
+   corpus repeats facts.
+5. **Top-50 looked like the best retrieval rung in this sample.** It got
+   50/50 right at ~60.5K prompt tokens/question; top-200 got 49/50 at
+   ~103K. Because each rung has only 50 scored questions, treat this as a
+   promising result, not a proven universal optimum.
+6. **No confident bluffs on the trap cases.** Across 160 trap evaluations
+   in the six arms that included traps, false-confidence was 0. The
+   prediction that larger piles would increase bluffing was not supported
+   by this run.
+7. **Caching materially reduced billed input cost.** Saved usage totals
+   show 125.75M prompt-cache-hit tokens and 72.69M cache misses. The
+   cache-aware cost estimate and its limits are below.
+8. **Frontier verdict**: whole-corpus scan is close in observed accuracy
+   to hybrid top-5, but uses ~29x the total tokens per correct answer.
+   Hybrid top-50 had 1.000 on its 50-question sample using ~3.1x fewer
+   total tokens per correct answer than scan; its small sample means this
+   is a promising rung, not a proven universal optimum. Billed dollars are
+   cache-dependent, so compare token work first.
 
-Multi-hop is the scan's weak spot: its 8 answerable refusals (0.067) are
+Cache-aware cost accounting from the saved usage records: across the eight
+completed arms, 198.44M input tokens (125.75M cache hits, 72.69M misses)
+and 50,916 output tokens. At off-peak DeepSeek rates this is an estimated
+$11.31 for the logged arm calls. It excludes the smoke calls, judge
+re-validation, and failed/partial attempts whose usage was not saved; the
+exact total account spend cannot be reconstructed from arm artifacts alone.
+The older `reference_prompt_usd` field in results is an all-cache-miss,
+prompt-only reference, not the billed amount. The previous ~$15 / ¥108
+total and claim of no cache savings are superseded by this accounting.
+
+Multi-hop is the scan's weak spot: its 6/30 multi-hop misses are refusals,
 split-needle cases whose per-part answers the reduce step could not
-reassemble. Artifacts: results/longcontext_v1.json (8 arms), this log,
+reassemble. The scan's other 2 answerable refusals were on the standard
+answerable slice. Artifacts: results/longcontext_v1.json (8 arms), this log,
 README headline. Scratch rows in runs/ (gitignored); the analysis layer
 recomputes everything from them.

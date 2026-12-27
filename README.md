@@ -21,23 +21,28 @@ CI gate that fails when quality drops.
 
 ## Long-context study (v2, 2026-12) — does "skip retrieval, stuff the prompt" work?
 
-| strategy | correct | false-conf | tokens/question | tokens/correct |
-|---|---|---|---:|---:|
-| retrieval, hybrid top-5   | 0.942 | 0/30 | 7.1K   | 9.5K   |
-| retrieval, hybrid top-50  | 1.000 | 0/25 | 60.5K  | 90.9K  |
-| retrieval, hybrid top-200 | 0.980 | 0/25 | 103.1K | 157.9K |
-| whole-corpus scan (no retrieval) | 0.925 | 0/30 | 206.7K | 279.5K |
-| random ~128K slice | 0.060 | 0/25 | 124.5K | 3.1M |
-| random ~1M slice   | 0.500 | 0/25 | 961.7K | 2.9M   |
-| oracle: needle guaranteed in ~1M pile | 0.987 | — | 965.0K | 978.2K |
+| strategy | n | correct | false-conf | prompt tokens/question | tokens/correct |
+|---|---:|---:|---:|---:|---:|
+| retrieval, hybrid top-5   | 120 | 0.942 | 0/30 | 7.1K   | 9.5K   |
+| retrieval, hybrid top-50  | 50  | 1.000 | 0/25 | 60.5K  | 90.9K  |
+| retrieval, hybrid top-200 | 50  | 0.980 | 0/25 | 103.1K | 157.9K |
+| whole-corpus scan (no retrieval) | 120 | 0.925 | 0/30 | 206.7K | 279.5K |
+| random ~128K slice | 50 | 0.060 | 0/25 | 124.5K | 3.1M |
+| random ~1M slice   | 50 | 0.500 | 0/25 | 961.7K | 2.9M |
+| oracle: needle guaranteed in ~1M pile | 75 | 0.987 | — | 965.0K | 978.2K |
 
-- Extraction survives the full 1M window: 0.987 with the needle at start/middle/end all
-  near-perfect — no lost-in-the-middle. The advertised context is fully effective on real QA.
-- "Skip search" is viable (0.925, never bluffs) but costs ~29x retrieval's tokens per correct
-  answer; batching many questions per paste is what makes it economical at all.
-- Selection intelligence is everything at small budgets: same ~125K budget — smart 0.98 vs
-  random 0.06.
-- Zero confident bluffs across 160 trap questions in 8 arms — honesty held at every pile size.
+- Oracle is a diagnostic control: it uses the answer key to place the right passage in the pile;
+  it tests reading, not a usable retrieval strategy. Position scores were start 25/25, middle
+  24/25, end 25/25 — strong evidence on this test set, not a universal long-context guarantee.
+- The no-retrieval scan is map/reduce across four corpus-ordered parts (not one giant prompt).
+  It is close in observed accuracy to top-5 but uses ~29x the total tokens per correct answer.
+- The selection pair is near-matched, not exactly equal: hybrid top-200 used ~103K prompt tokens/q
+  and got 49/50 right; random ~128K used ~124K and got 3/50 right (one additional wrong answer,
+  46 refusals). The rungs have 50 questions each; treat them as suggestive, not definitive.
+- Zero confident bluffs across 160 trap evaluations in the six arms that included traps.
+- Saved usage shows 125.75M prompt-cache hits and 72.69M misses. Cache-aware off-peak pricing
+  estimates $11.31 for logged arm calls only; smoke, judge validation and failed attempts were not
+  fully logged, so this is not the exact total account spend.
 - Full protocol, pre-registrations, crash post-mortems, and conclusions: `docs/project-log.md` §13;
   data: `results/longcontext_v1.json`.
 
