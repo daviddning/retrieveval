@@ -668,3 +668,15 @@ performed on a 600-chunk sample: 4.467 chars/token measured (estimate was
 4.0), so 1M-budget piles are true ~1M-token piles. The crashed attempt's
 partial oracle-1m calls were lost (answers write at phase end); completed
 phases (validation, anchor, oracle-5k) were unaffected.
+
+Second post-crash note (2026-12-27): the recalibrated piles overflowed the
+window — DeepSeek rejected them at 1,074,607 prompt tokens (limit 1,048,576)
+because the prose-biased 4.467 sample underestimates the random-mix ratio
+(~4.16-4.21 chars/token; code blocks and tables tokenize worse). CHARS_PER_
+TOKEN restored to the deliberately conservative 4.0: 1M-budget piles are
+~950K real tokens + formatting + completion ≈ 966K, ~80K inside the window.
+The 400 rejections billed nothing. Client now fails fast on deterministic
+4xx instead of retrying. Attempt 1 (pre-calibration piles, ~950K real)
+succeeded on ~10+ calls before the disconnect — that partial spend (~¥13)
+was lost with it; the arm's budget definition reverts to what attempt 1
+actually measured.

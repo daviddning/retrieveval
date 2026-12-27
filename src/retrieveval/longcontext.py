@@ -22,9 +22,14 @@ from __future__ import annotations
 
 import random
 
-# Measured 2026-12-27 against deepseek-flash on a 600-chunk corpus sample:
-# 1,776,672 chars -> 397,765 prompt tokens = 4.467 chars/token.
-CHARS_PER_TOKEN = 4.467
+# Deliberately CONSERVATIVE. True corpus-wide ratio measured 2026-12-27:
+# a 1M-budget pile at 4.467 (from a prose-biased 600-chunk sample) came to
+# 1,074,607 real prompt tokens -> the random-mix ratio is ~4.16-4.21
+# chars/token. Keeping 4.0 sizes 1M-budget piles at ~950K real tokens, so
+# pile + passage formatting + completion fit the 1,048,576 window with
+# ~80K headroom. Analysis always uses the API's actual usage tokens anyway;
+# this constant only decides how many chunks go into a pile.
+CHARS_PER_TOKEN = 4.0
 
 
 def estimate_tokens(text: str) -> int:

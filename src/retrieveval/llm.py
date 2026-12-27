@@ -105,6 +105,8 @@ def chat(
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"HTTP {exc.code}: {body}")
+            if exc.code in (400, 401, 403, 404):
+                break  # deterministic client errors: retrying cannot help
             if exc.code == 429:
                 rate_limited += 1
                 if rate_limited > MAX_RATE_LIMIT_RETRIES:
