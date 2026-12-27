@@ -1,0 +1,84 @@
+"""Aggregate the judged long-context arms into results/longcontext_v1.json + a table.
+
+Usage: uv run python scripts/analyze_longcontext.py [--arms hybrid-5,scan-1m,...]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+from retrieveval.analysis import summarize_arm
+from retrieveval.paths import REPO_ROOT, RUNS_DIR
+
+DEFAULT_ARMS = [
+    "hybrid-5",
+    "oracle-5k",
+    "scan-1m",
+    "oracle-1m",
+    "hybrid-k50",
+    "hybrid-k200",
+    "random-128k",
+    "random-1m",
+    "random-32k",
+    "random-512k",
+]
+
+
+def load_rows(name: str) -> list[dict] | None:
+    path = RUNS_DIR / f"judged_{name}.jsonl"
+    if not path.exists():
+        return None
+    return [
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+
+
+def per_question_meta_share(arm: str, n_rows: int) -> tuple[int, int]:
+    """Per-question (prompt, completion) tokens from the scan sidecar, if any."""
+    meta_path = RUNS_DIR / f"meta_{arm}.json"
+    if not meta_path.exists() or not n_rows:
+        return 0, 0
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    usage = meta.get("map_usage_total") or {}
+    n_q = meta.get("n_questions") or n_rows
+    prompt = int(((usage.get("usage") or {}).get("prompt_tokens", 0)) / n_q)
+    completion = int(((usage.get("usage") or {}).get("completion_tokens", 0)) / n_q)
+    return prompt, completion
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--arms", default=",".join(DEFAULT_ARMS))
+    args = parser.parse_args()
+
+    out: dict[str, dict] = {}
+    for arm in [a.strip() for a in args.arms.split(",") if a.strip()]:
+        rows = load_rows(arm)
+        if not rows:
+            print(f"{arm}: no judged file, skipping")
+            continue
+        extra_p, extra_c = per_question_meta_share(arm, len(rows))
+        out[arm] = summarize_arm(rows, extra_prompt_per_q=extra_p, extra_completion_per_q=extra_c)
+
+    results_path = REPO_ROOT / "results" / "longcontext_v1.json"
+    results_path.parent.mkdir(parents=True, exist_ok=True)
+    results_path.write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
+    print("wrote", results_path)
+
+    print(
+        f"{'arm':14s} {'n':>4s} {'traps':>6s} {'correct':>8s} {'answered':>9s} "
+        f"{'falseconf':>10s} {'toks/q':>9s} {'toks/correct':>13s}"
+    )
+    for arm, s in out.items():
+        tpc = f"{s['tokens_per_correct']:.0f}" if s["tokens_per_correct"] else "-"
+        print(
+            f"{arm:14s} {s['n_answerable']:4d} {s['n_traps']:6d} "
+            f"{s['correct_rate']:8.3f} {s['answered_rate']:9.3f} "
+            f"{s['false_confidence_rate']:10.3f} {s['prompt_tokens_per_q']:9.0f} {tpc:>13s}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
