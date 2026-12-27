@@ -1,8 +1,8 @@
 """CI gate (opt-in): false-confidence on the trap slice must not regress.
 
-Checks the BM25 system end to end: retrieve -> answer (LLM via OpenRouter) ->
+Checks the BM25 system end to end: retrieve -> answer (deepseek-flash) ->
 judge refused/answered on the 30 unanswerable questions. Costs ~60 LLM calls
-and is skipped when no OPENROUTER_API_KEY is configured.
+and is skipped when no DEEPSEEK_API_KEY is configured.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ BASELINE = json.loads((REPO_ROOT / "eval" / "baselines" / "v1.json").read_text(e
 TOL = 0.04  # allows one answered trap out of 30 (0.033)
 
 
-@pytest.mark.skipif(not _setting("OPENROUTER_API_KEY"), reason="needs OPENROUTER_API_KEY")
+@pytest.mark.skipif(not _setting("DEEPSEEK_API_KEY"), reason="needs DEEPSEEK_API_KEY")
 def test_false_confidence_gate() -> None:
     chunks = load_chunks()
     by_id = {c["id"]: c for c in chunks}

@@ -637,3 +637,26 @@ Execution notes: --workers 3 against the 20/min free-route cap; the pool
 patrol auto-fires smoke + judge re-validation on first admission, then the
 Day 1 orchestrator runs anchor -> oracle-5k (gate) -> oracle-1m -> report
 -> analysis snapshot, fail-fast at each step, sequential.
+
+### v2.3 amendment — model back to deepseek-flash, paid route (2026-12-27)
+
+After ~4h of continuous saturation on the free glm-5.3 shared pool (every
+probe 429, limit_source upstream_provider_shared_pool), David chose to pay:
+the study runs on deepseek-flash via the DeepSeek API — the same model and
+route as v1. Pre-registered before any v2 call:
+
+- Cost axis is back to real USD with DeepSeek's native prompt caching:
+  off-peak (all weekends) $0.15/M input miss, $0.003/M cache hit, $0.60/M
+  output, peak 2x. Shared-pile arms (random-*) and the scan parts become
+  cache hits after their first read; oracle-1m piles are unique per
+  question (uncacheable — the expensive arm, ~90M tokens ≈ $13.50).
+  Whole-study estimate ≈ $20.
+- No free-tier request caps; workers raised to 6; the launcher's wait
+  phase becomes a single API health check that succeeds immediately.
+- deepseek-flash thinking stays disabled as in v1; the max_tokens ceilings
+  (2000-2500) are harmless — actual tokens are billed.
+- v2 numbers are same-model, same-route as v1, differing only by the
+  documented protocol changes: passages-before-question order, cited-
+  passage judging for long-context rows, mechanical refusal verdicts.
+- The OpenRouter/glm-5.3:free episode (mandatory reasoning; shared-pool
+  saturation) is retained above as the documented reason for this revert.

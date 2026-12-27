@@ -15,9 +15,8 @@ CI gate that fails when quality drops.
 
 - eval set: 90 answerable (stratified sample), 30 unanswerable traps, 30 multi-hop.
   Frozen at `eval/questions.jsonl`, sha256 `34f18e37...`; labelling protocol in `eval/README.md`.
-- answerer + judge: LLM via OpenRouter, default `z-ai/glm-5.3:free` (1M context, free tier).
-  The v1 table above was measured with `deepseek-flash`; its judge agreement was 96.9% on
-  20 hand-labelled answers. Per-model judge re-validation lives in `eval/`.
+- answerer + judge: `deepseek-flash` (1M context) via the DeepSeek API; judge agreement 96.9%
+  on 20 hand-labelled answers. Per-model judge re-validation lives in `eval/`.
 - corpus: pinned `kubernetes/website` snapshot-initial-v1.38 -> 5,198 chunks.
 
 ## Layout
@@ -27,15 +26,15 @@ CI gate that fails when quality drops.
       retrieval/    bm25 · dense (bge-small-en-v1.5 + FAISS) · hybrid (RRF) · rerank (cross-encoder)
       evaluation/   metrics (recall@k, MRR, nDCG@k) + benchmark CLI
       generation/   answerer · judge · CLI
-      llm.py        OpenAI-compatible chat client (OpenRouter via urllib, no SDK)
+      llm.py        OpenAI-compatible chat client (DeepSeek via urllib, no SDK)
     eval/           questions.jsonl · baselines/v1.json · README.md (protocol) · judge_validation*
-    tests/          CI gate: frozen eval hash · BM25 recall@5 · false-confidence (needs OPENROUTER_API_KEY)
+    tests/          CI gate: frozen eval hash · BM25 recall@5 · false-confidence (needs DEEPSEEK_API_KEY)
     results/        benchmark_v1.json · generation_v1.json
 
 ## Run it
 
     uv sync
-    cp .env.example .env                                 # fill OPENROUTER_API_KEY for generation
+    cp .env.example .env                                 # fill DEEPSEEK_API_KEY for generation
     uv run python -m retrieveval.ingest.fetch      # clones the pinned snapshot (needs git)
     uv run python -m retrieveval.ingest.chunk
     uv run python -m retrieveval.retrieval dense --build   # ~20 min CPU, cached in indexes/

@@ -1,14 +1,13 @@
-"""Launch Day 1 of the long-context study (v2.2 protocol).
+"""Launch Day 1 of the long-context study (v2.3 protocol).
 
-Single-process, idempotent pipeline: wait for the free pool -> smoke ->
+Single-process, idempotent pipeline: API health check -> smoke ->
 judge re-validation (gate >= 0.85) -> anchor hybrid-5 (full 150) ->
 oracle-5k sanity (40 q, gate >= 0.85) -> oracle-1m (90 q) -> report ->
 analysis snapshot. Skips any phase whose artifacts already exist, so
 relaunching never double-spends calls.
 
 Run: uv run python scripts/launch_day1.py
-Exit codes: 0 done (or all phases already done) / 1 step failure /
-2 gate failure / 3 pool never opened.
+Exit codes: 0 done / 1 step failure / 2 gate failure / 3 API never answered.
 """
 
 from __future__ import annotations
@@ -17,15 +16,13 @@ import json
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SUMMARY = REPO / "eval" / "judge_validation_v2_summary.json"
 RUNS = REPO / "runs"
-PROBE_EVERY_S = 180
-WAIT_FOR_POOL_S = 5 * 3600
+PROBE_EVERY_S = 60
+HEALTH_WINDOW_S = 30 * 60
 
 G = [sys.executable, "-m", "retrieveval.generation"]
 
@@ -41,32 +38,17 @@ def run(*args: str) -> None:
         sys.exit(1)
 
 
-def pool_open_probe() -> bool:
-    key = None
-    for line in (REPO / ".env").read_text(encoding="utf-8").splitlines():
-        if line.strip().startswith("OPENROUTER_API_KEY="):
-            key = line.strip().split("=", 1)[1].strip()
-            break
-    assert key, "no OPENROUTER_API_KEY in repo .env"
-    payload = {
-        "model": "z-ai/glm-5.3:free",
-        "messages": [{"role": "user", "content": "Reply with exactly: OK"}],
-        "temperature": 0,
-        "max_tokens": 2000,
-    }
-    req = urllib.request.Request(
-        "https://openrouter.ai/api/v1/chat/completions",
-        data=json.dumps(payload).encode(),
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-    )
+def api_health_probe() -> bool:
+    """One cheap call through the real client: proves key, route, and reply shape."""
+    from retrieveval.llm import chat
+
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            data = json.load(resp)
-        log(f"POOL OPEN | provider={data.get('provider')}")
-        return True
-    except urllib.error.HTTPError as exc:
-        exc.read()
+        reply = chat([{"role": "user", "content": "Reply with exactly: OK"}], max_tokens=2000)
+    except Exception as exc:  # noqa: BLE001 - health probe must not crash the launcher
+        log(f"API not answering: {exc}")
         return False
+    log(f"API HEALTHY | reply={reply!r:.40}")
+    return bool(reply)
 
 
 def judged(name: str) -> bool:
@@ -74,16 +56,16 @@ def judged(name: str) -> bool:
 
 
 def main() -> int:
-    # phase 0: wait for the free pool (skipped when validation already ran)
+    # phase 0: API health check (skipped when validation already ran)
     if not SUMMARY.exists():
-        log("waiting for the free pool (probe every 180s, up to 5h)...")
-        deadline = time.time() + WAIT_FOR_POOL_S
+        log("checking API health (deepseek)...")
+        deadline = time.time() + HEALTH_WINDOW_S
         while time.time() < deadline:
-            if pool_open_probe():
+            if api_health_probe():
                 break
             time.sleep(PROBE_EVERY_S)
         else:
-            log("pool never opened within the window; nothing ran.")
+            log("API never answered within the window; nothing ran.")
             return 3
 
     # phase 1: smoke + judge re-validation (one answer call, one judge call,
@@ -121,12 +103,12 @@ def main() -> int:
 
     # phase 3: anchor (full 150) -> oracle-5k sanity (gate) -> oracle-1m
     if not judged("hybrid-5"):
-        run(*G, "answer", "--system", "hybrid", "--name", "hybrid-5", "--workers", "3")
-        run(*G, "judge", "--system", "hybrid", "--name", "hybrid-5", "--workers", "3")
+        run(*G, "answer", "--system", "hybrid", "--name", "hybrid-5", "--workers", "6")
+        run(*G, "judge", "--system", "hybrid", "--name", "hybrid-5", "--workers", "6")
 
     if not judged("oracle-5k"):
-        run(*G, "answer", "--system", "oracle-5k", "--sample-per-slice", "20", "--workers", "3")
-        run(*G, "judge", "--system", "oracle-5k", "--workers", "3")
+        run(*G, "answer", "--system", "oracle-5k", "--sample-per-slice", "20", "--workers", "6")
+        run(*G, "judge", "--system", "oracle-5k", "--workers", "6")
 
     rows = [
         json.loads(line)
@@ -141,8 +123,8 @@ def main() -> int:
         return 2
 
     if not judged("oracle-1m"):
-        run(*G, "answer", "--system", "oracle-1m", "--sample-per-slice", "45", "--workers", "3")
-        run(*G, "judge", "--system", "oracle-1m", "--workers", "3")
+        run(*G, "answer", "--system", "oracle-1m", "--sample-per-slice", "45", "--workers", "6")
+        run(*G, "judge", "--system", "oracle-1m", "--workers", "6")
 
     # phase 4: report + analysis snapshot
     run(*G, "report")

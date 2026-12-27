@@ -1,11 +1,9 @@
-"""Minimal OpenAI-compatible chat client (no SDK).
+"""Minimal OpenAI-compatible chat client for the DeepSeek API (no SDK).
 
-Default backend is OpenRouter (model z-ai/glm-5.3:free). Two quirks of the
-free endpoint are handled here: reasoning is MANDATORY (completion tokens
-include the reasoning, so max_tokens must budget for thinking + answer), and
-the upstream shared pool is often saturated (429s are retried with the
-provider's Retry-After, without consuming an attempt). Key comes from
-OPENROUTER_API_KEY, from the environment or the repo .env (gitignored).
+deepseek-flash by default, thinking disabled (fast, cheap, deterministic
+answers). Usage (tokens, served model, provider) is captured per call for
+the cost-accuracy study. Key/base URL come from DEEPSEEK_API_KEY /
+DEEPSEEK_BASE_URL, from the environment or the repo .env (gitignored).
 """
 
 from __future__ import annotations
@@ -17,8 +15,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULT_MODEL = "z-ai/glm-5.3:free"
-DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_MODEL = "deepseek-flash"
+DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 MAX_RATE_LIMIT_RETRIES = 30
 _ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 
@@ -52,6 +50,7 @@ def chat(
     temperature: float = 0.0,
     max_tokens: int = 2500,
     json_mode: bool = False,
+    thinking: bool = False,
     attempts: int = 3,
     usage_out: dict | None = None,
 ) -> str:
@@ -65,14 +64,15 @@ def chat(
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "thinking": {"type": "enabled" if thinking else "disabled"},
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    key = _setting("OPENROUTER_API_KEY")
+    key = _setting("DEEPSEEK_API_KEY")
     if not key:
-        raise RuntimeError("OPENROUTER_API_KEY not set (environment or repo .env)")
-    url = _setting("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
+        raise RuntimeError("DEEPSEEK_API_KEY not set (environment or repo .env)")
+    url = _setting("DEEPSEEK_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
 
     last_err: Exception | None = None
     attempt = 0
@@ -92,7 +92,7 @@ def chat(
                     {
                         "usage": data.get("usage") or {},
                         "served_model": data.get("model") or model,
-                        "provider": data.get("provider") or "",
+                        "provider": "deepseek",
                     }
                 )
             return data["choices"][0]["message"]["content"] or ""
@@ -100,8 +100,6 @@ def chat(
             body = exc.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"HTTP {exc.code}: {body}")
             if exc.code == 429:
-                # shared free pool is saturated upstream: honor Retry-After
-                # and keep trying without consuming an attempt
                 rate_limited += 1
                 if rate_limited > MAX_RATE_LIMIT_RETRIES:
                     break

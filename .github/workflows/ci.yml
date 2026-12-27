@@ -23,5 +23,5 @@ jobs:
           uv run python -m retrieveval.ingest.chunk
       - name: Gate tests
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: uv run pytest -q
