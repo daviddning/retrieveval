@@ -28,9 +28,12 @@ TRAP_JUDGE_SYSTEM = (
 
 
 def build_judge_messages(answer_row: dict, question: dict, chunks_by_id: dict) -> list[dict]:
+    # long-context rows carry judge_ids (the passages they actually cited);
+    # retriever rows keep retrieved_ids (all passages shown to the answerer)
+    shown = answer_row.get("judge_ids") or answer_row["retrieved_ids"]
     passages = "\n\n".join(
         f"Passage [{cid}]\n{chunks_by_id[cid]['text'].strip()}"
-        for cid in answer_row["retrieved_ids"]
+        for cid in shown
         if cid in chunks_by_id
     )
     if question["slice"] == "trap":

@@ -1,4 +1,7 @@
-"""Grounded answerer: strict prompt, citations, explicit refusal marker."""
+"""Grounded answerer: strict prompt, citations, explicit refusal marker.
+
+Also hosts the reduce step of the scan (map-reduce) arm.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,18 @@ SYSTEM_PROMPT = (
     "- Keep the answer short: 1-3 sentences."
 )
 
-_CITATION_RE = re.compile(r"\[([^\[\]\s]+)\]")
+REDUCE_SYSTEM = (
+    "You merge candidate answers about Kubernetes, each produced from a different "
+    "section of the documentation.\n"
+    "Rules:\n"
+    "- Use only facts stated in the candidates.\n"
+    "- Keep the passage ids cited in square brackets after each claim, as in the candidates.\n"
+    "- If every candidate is exactly NOT_IN_CORPUS, reply exactly: NOT_IN_CORPUS\n"
+    "- Otherwise produce ONE final answer: 1-3 sentences, preferring the most complete "
+    "and specific candidate; merge distinct facts when they do not conflict.\n"
+)
+
+_CITATION_RE = re.compile(r"\[([^[\]\s]+)\]")
 
 
 def format_passages(chunks: list[dict]) -> str:
@@ -25,12 +39,19 @@ def format_passages(chunks: list[dict]) -> str:
 
 
 def build_messages(question: str, chunks: list[dict]) -> list[dict]:
+    # passages before the question: a shared pile becomes a cacheable prefix
     user = (
-        f"Question: {question}\n\n"
         f"Passages:\n{format_passages(chunks)}\n\n"
+        f"Question: {question}\n\n"
         "Answer the question using only these passages."
     )
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+def build_reduce_messages(question: str, candidates: list[str]) -> list[dict]:
+    joined = "\n\n".join(f"Candidate {i + 1}:\n{c.strip()}" for i, c in enumerate(candidates))
+    user = f"Question: {question}\n\n{joined}\n\nProduce the final answer."
+    return [{"role": "system", "content": REDUCE_SYSTEM}, {"role": "user", "content": user}]
 
 
 def parse_citations(answer: str, valid_ids: set[str]) -> list[str]:
@@ -43,10 +64,24 @@ def parse_citations(answer: str, valid_ids: set[str]) -> list[str]:
 
 
 def answer_question(question: str, chunks: list[dict], chat_fn=chat) -> dict:
-    """Return {"answer", "cited_ids", "refused"} for one question + its passages."""
-    content = (chat_fn(build_messages(question, chunks)) or "").strip()
+    """Return {"answer", "cited_ids", "refused", "usage"} for one question + its passages."""
+    usage: dict = {}
+    content = (chat_fn(build_messages(question, chunks), usage_out=usage) or "").strip()
     return {
         "answer": content,
         "cited_ids": parse_citations(content, {c["id"] for c in chunks}),
         "refused": NOT_IN_CORPUS in content.upper(),
+        "usage": usage,
+    }
+
+
+def reduce_answers(question: str, candidates: list[str], valid_ids: set[str], chat_fn=chat) -> dict:
+    """Merge per-part candidates into one final answer (scan arm reduce step)."""
+    usage: dict = {}
+    content = (chat_fn(build_reduce_messages(question, candidates), usage_out=usage) or "").strip()
+    return {
+        "answer": content,
+        "cited_ids": parse_citations(content, valid_ids),
+        "refused": NOT_IN_CORPUS in content.upper(),
+        "usage": usage,
     }
