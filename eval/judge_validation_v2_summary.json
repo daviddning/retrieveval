@@ -1,0 +1,18 @@
+{
+ "n_items": 20,
+ "correct": {
+  "n": 20,
+  "agree": 19,
+  "rate": 0.95
+ },
+ "refused": {
+  "n": 20,
+  "agree": 20,
+  "rate": 1.0
+ },
+ "overall": {
+  "n": 40,
+  "agree": 39,
+  "rate": 0.975
+ }
+}
