@@ -645,12 +645,14 @@ probe 429, limit_source upstream_provider_shared_pool), David chose to pay:
 the study runs on deepseek-flash via the DeepSeek API — the same model and
 route as v1. Pre-registered before any v2 call:
 
-- Cost axis is back to real USD with DeepSeek's native prompt caching:
-  off-peak (all weekends) $0.15/M input miss, $0.003/M cache hit, $0.60/M
-  output, peak 2x. Shared-pile arms (random-*) and the scan parts become
-  cache hits after their first read; oracle-1m piles are unique per
-  question (uncacheable — the expensive arm, ~90M tokens ≈ $13.50).
-  Whole-study estimate ≈ $20.
+- Cost axis uses DeepSeek's published off-peak rates: $0.15/M input miss,
+  $0.003/M cache hit, $0.60/M output (peak 2x). Pre-run forecast assumed
+  the shared-pile arms would cache after the first read and that oracle-1m
+  piles would be unique/mostly uncached; this was a forecast, not measured
+  behavior. Actual cache hits for every arm are reported under Day 2 below.
+  The pre-run whole-study estimate (~$20) is superseded by the cache-aware
+  estimate from saved usage records.
+
 - No free-tier request caps; workers raised to 6; the launcher's wait
   phase becomes a single API health check that succeeds immediately.
 - deepseek-flash thinking stays disabled as in v1; the max_tokens ceilings
@@ -663,11 +665,11 @@ route as v1. Pre-registered before any v2 call:
 
 Post-crash note (2026-12-27): the first oracle-1m attempt died on a server
 disconnect (RemoteDisconnected, not in the client's retry list; fixed —
-network errors now retry, socket timeout raised to 600s). Token calibration
-performed on a 600-chunk sample: 4.467 chars/token measured (estimate was
-4.0), so 1M-budget piles are true ~1M-token piles. The crashed attempt's
-partial oracle-1m calls were lost (answers write at phase end); completed
-phases (validation, anchor, oracle-5k) were unaffected.
+network errors now retry, socket timeout raised to 600s). The answer file is
+written only after an arm finishes, so the failed attempt left no partial
+rows. Some parallel requests may have completed, but their usage was not
+persisted; the exact charge from that attempt cannot be reconstructed.
+
 
 Second post-crash note (2026-12-27): the recalibrated piles overflowed the
 window — DeepSeek rejected them at 1,074,607 prompt tokens (limit 1,048,576)
@@ -675,11 +677,11 @@ because the prose-biased 4.467 sample underestimates the random-mix ratio
 (~4.16-4.21 chars/token; code blocks and tables tokenize worse). CHARS_PER_
 TOKEN restored to the deliberately conservative 4.0: 1M-budget piles are
 ~950K real tokens + formatting + completion ≈ 966K, ~80K inside the window.
-The 400 rejections billed nothing. Client now fails fast on deterministic
-4xx instead of retrying. Attempt 1 (pre-calibration piles, ~950K real)
-succeeded on ~10+ calls before the disconnect — that partial spend (~¥13)
-was lost with it; the arm's budget definition reverts to what attempt 1
-actually measured.
+The rejected 400 calls have no usage rows in saved artifacts, so their bill
+is not included in the cache-aware total. Client now fails fast on
+arbitrary 4xx instead of retrying. The first two passes left no per-call
+usage rows, so their accepted-call count and charge are unknown; the saved
+oracle-1m result comes from the later complete run.
 
 ### Day 1 results (2026-12-27, deepseek-flash, all gates passed)
 
@@ -705,9 +707,10 @@ question (965K vs 7.1K) for +0.045 correctness (0.987 vs 0.942). Whether
 that gap survives when the model must FIND the needle itself (no oracle)
 is exactly what Day 2's scan and random arms measure.
 
-Anchor vs v1: 0.942 vs 0.950 on the same model/route — within noise at
-n=120; the protocol differences (passages-before-question order, cited-
-passage judging) are the documented suspects.
+Anchor vs v1: 0.942 vs 0.950 on the same model/route (113/120 vs
+114/120, one-question difference). We did not run a paired confidence
+interval or significance test, so this is descriptive, not proof of a
+regression or equivalence.
 
 ### Day 2 results + study conclusions (2026-12-27)
 
