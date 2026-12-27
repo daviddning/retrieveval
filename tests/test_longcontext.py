@@ -17,6 +17,14 @@ def _chunks(n: int = 500, size: int = 400) -> list[dict]:
     return [{"id": f"c{i:03d}", "text": "x" * size} for i in range(n)]
 
 
+def _fake_chat_factory(reply: str, calls: list):
+    def fake(messages, *, usage_out=None, **kwargs):
+        calls.append(messages)
+        return reply
+
+    return fake
+
+
 def test_fill_budget_deterministic_and_bounded() -> None:
     cs = _chunks()
     a = fill_budget(cs, 10_000, "s1")
@@ -80,3 +88,59 @@ def test_reduce_messages_shape() -> None:
     msgs = answerer.build_reduce_messages("q?", ["NOT_IN_CORPUS", "ans [a]"])
     user = msgs[1]["content"]
     assert "Candidate 1" in user and "Candidate 2" in user
+
+
+def test_mechanical_verdict() -> None:
+    trap = judge_mod.mechanical_verdict({"slice": "trap"})
+    assert trap == {"refused": True, "mechanical": True}
+    ans = judge_mod.mechanical_verdict({"slice": "answerable"})
+    assert ans["correct"] is False and ans["refused"] is True and ans["mechanical"] is True
+
+
+def test_parse_batch_answers() -> None:
+    good = "Q1: alpha [a]\nQ2: NOT_IN_CORPUS\nQ3: wraps\nover two lines [c]"
+    out = answerer.parse_batch_answers(good, 3)
+    assert out is not None
+    assert out[0] == "alpha [a]"
+    assert out[1] == "NOT_IN_CORPUS"
+    assert "over two lines [c]" in out[2]
+    assert answerer.parse_batch_answers("Q1: only one", 2) is None
+    assert answerer.parse_batch_answers("Q2: wrong start", 1) is None
+    assert answerer.parse_batch_answers("Q1: a\nQ3: c", 2) is None
+
+
+def test_answer_batch_splits_and_flags_refusals() -> None:
+    calls: list = []
+    fake = _fake_chat_factory("Q1: yes [a]\nQ2: NOT_IN_CORPUS", calls)
+    chunks = [{"id": "a", "text": "t"}]
+    out, usage = answerer.answer_batch([("q1", "first?"), ("q2", "second?")], chunks, chat_fn=fake)
+    assert out["q1"]["refused"] is False and out["q1"]["cited_ids"] == ["a"]
+    assert out["q2"]["refused"] is True
+    assert usage == {}
+
+
+def test_scan_finalize_rules() -> None:
+    calls: list = []
+    fake = _fake_chat_factory("merged [b]", calls)
+    valid = {"a", "b"}
+
+    all_refused = [
+        {"part": 0, "refused": True, "answer": "NOT_IN_CORPUS"},
+        {"part": 1, "refused": True, "answer": "NOT_IN_CORPUS"},
+    ]
+    out = answerer.scan_finalize("q?", all_refused, valid, chat_fn=fake)
+    assert out["refused"] is True and out["reduce_used"] is False and calls == []
+
+    one = [
+        {"part": 0, "refused": True, "answer": "NOT_IN_CORPUS"},
+        {"part": 1, "refused": False, "answer": "ans [a]"},
+    ]
+    out = answerer.scan_finalize("q?", one, valid, chat_fn=fake)
+    assert out["answer"] == "ans [a]" and out["reduce_used"] is False and calls == []
+
+    two = [
+        {"part": 0, "refused": False, "answer": "a1 [a]"},
+        {"part": 1, "refused": False, "answer": "a2 [b]"},
+    ]
+    out = answerer.scan_finalize("q?", two, valid, chat_fn=fake)
+    assert out["answer"] == "merged [b]" and out["reduce_used"] is True and len(calls) == 1

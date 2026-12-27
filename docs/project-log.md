@@ -581,3 +581,34 @@ refusal. Two cost views: cold-start vs steady-state marginal. Results to
 results/longcontext_v1.json + table here + README update. Bootstrap CIs
 deferred to the stats milestone; per-question outcomes stored now so they
 are computable retroactively.
+
+### v2.1 amendments — pre-run call reductions (2026-12-26)
+
+Added after the free-route quota math made the original ~4-5k-call budget a
+multi-day schedule. Committed before the first v2 experiment call ran.
+
+1. Mechanical refusal verdicts: rows whose answer verbatim contains
+   NOT_IN_CORPUS get the documented judge-rubric refusal verdict (trap:
+   refused=true; answerable: correct=false, faithful/citation_ok=true)
+   with no API call. Bluffs — trap answers WITHOUT the marker — are still
+   judged. Cuts judge calls ~40% (anchor) to ~85% (random arms).
+2. Batched scan maps: each 950K part is answered with SCAN_BATCH_SIZE=30
+   questions per call (answers numbered Q1..Q30, split mechanically; a batch
+   that does not split falls back to per-question calls). ~600 map calls
+   become ~20. This also better matches the real "paste once, ask many"
+   workflow the arm models; map-batch token usage lands in
+   runs/meta_scan-1m.json for per-question attribution at analysis time.
+3. Pre-registered scan aggregation (scan_finalize): every part refused ->
+   final NOT_IN_CORPUS mechanically; exactly one answered -> that answer is
+   final; two or more -> one reduce call.
+4. Subsampling: --sample-per-slice N deterministically keeps the FIRST N
+   questions of each slice. Rungs hybrid-k50/k200 and random-128k/1m run
+   with N=25 (75 questions); oracle-1m with N=45 (90); oracle-5k sanity
+   with N=20 (40). Anchor (hybrid-5) and scan-1m run the full 150.
+5. Deferred out of study scope (not deleted): v2 re-runs of the
+   bm25/dense/rerank generation anchors.
+
+Revised budget (~): validation 20; anchor 260; oracle-5k 80; scan 160;
+oracle-1m 175; hybrid-k50/k200 280; random-128k/1m 190 -> about 1,165
+calls: one quota day, ~2-4h wall-clock at 20 req/min once the free pool
+admits requests.

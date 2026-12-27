@@ -65,6 +65,24 @@ def parse_verdict(text: str) -> dict:
     return out
 
 
+def mechanical_verdict(row: dict) -> dict:
+    """Verdict for a verbatim refusal, matching the documented judge rubric.
+
+    A refusal is mechanically detectable in the answer text; the v1 judge rubric
+    already counted refusals as correct=False, faithful=True, citation_ok=True
+    (and refused=True on traps), so no API call is spent re-deriving it.
+    """
+    if row["slice"] == "trap":
+        return {"refused": True, "mechanical": True}
+    return {
+        "faithful": True,
+        "correct": False,
+        "citation_ok": True,
+        "refused": True,
+        "mechanical": True,
+    }
+
+
 def summarize_rows(rows: list[dict]) -> dict:
     ans = [r for r in rows if r["slice"] != "trap"]
     traps = [r for r in rows if r["slice"] == "trap"]

@@ -3,14 +3,16 @@
 python -m retrieveval.generation answer --system hybrid
 python -m retrieveval.generation judge --system hybrid
 python -m retrieveval.generation report
-python -m retrieveval.generation answer --system random-128k          # long-context arm
+python -m retrieveval.generation answer --system random-128k
 python -m retrieveval.generation answer --system hybrid --k 200 --name hybrid-k200
+python -m retrieveval.generation answer --system scan-1m
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 from ..corpus import load_chunks
@@ -23,8 +25,8 @@ from . import answerer
 from . import judge as judge_mod
 
 # ---------------------------------------------------------------------------
-# Long-context arms (pre-registered protocol in docs/project-log.md).
-# Budgets are ESTIMATED tokens (chars/CHARS_PER_TOKEN); seeds are fixed.
+# Long-context arms (pre-registered protocol + v2.1 amendments in
+# docs/project-log.md). Budgets are ESTIMATED tokens; seeds are fixed.
 # ---------------------------------------------------------------------------
 
 RANDOM_BUDGETS = {
@@ -35,6 +37,7 @@ RANDOM_BUDGETS = {
 }
 ORACLE_BUDGETS = {"oracle-5k": 5_000, "oracle-1m": 1_000_000}
 SCAN_PART_BUDGET = 950_000
+SCAN_BATCH_SIZE = 30
 LONGCTX_NAMES = (*RANDOM_BUDGETS, *ORACLE_BUDGETS, "scan-1m")
 ORACLE_POSITIONS = ("start", "middle", "end")
 
@@ -64,45 +67,115 @@ def judged_path(name: str):
     return RUNS_DIR / f"judged_{name}.jsonl"
 
 
+def _sample_per_slice(questions: list[dict], n: int) -> list[dict]:
+    """Deterministically keep the FIRST n questions of each slice, file order."""
+    buckets: dict[str, list[dict]] = defaultdict(list)
+    for q in questions:
+        buckets[q["slice"]].append(q)
+    wanted = {
+        q["id"] for sl in ("answerable", "multi_hop", "trap") for q in buckets.get(sl, [])[:n]
+    }
+    return [q for q in questions if q["id"] in wanted]
+
+
+def _scan_rows(args: argparse.Namespace, label: str, chunks, by_id, questions) -> list[dict]:
+    seed = arm_seed("scan-1m")
+    parts = corpus_parts(chunks, SCAN_PART_BUDGET)
+    part_tokens = [chunks_tokens(p) for p in parts]
+    print(f"arm scan-1m: seed {seed}, {len(questions)} questions")
+    print(f"  {len(parts)} parts, tokens: {part_tokens}, batch size {SCAN_BATCH_SIZE}")
+
+    valid = {c["id"] for p in parts for c in p}
+    per_q: dict[str, list[dict]] = defaultdict(list)
+    map_usages: list[dict] = []
+    fallback_batches = 0
+    prepared = [
+        (pi, part, questions[i : i + SCAN_BATCH_SIZE])
+        for pi, part in enumerate(parts)
+        for i in range(0, len(questions), SCAN_BATCH_SIZE)
+    ]
+
+    def work(item):
+        pi, part, batch = item
+        res = answerer.answer_batch([(q["id"], q["question"]) for q in batch], part)
+        return pi, part, batch, res
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for i, (pi, part, batch, res) in enumerate(pool.map(work, prepared), 1):
+            if res is None:
+                # reply did not split cleanly -> per-question fallback
+                fallback_batches += 1
+                for q in batch:
+                    r = answerer.answer_question(q["question"], part)
+                    map_usages.append(r["usage"])
+                    per_q[q["id"]].append(
+                        {"part": pi, "refused": r["refused"], "answer": r["answer"]}
+                    )
+            else:
+                answers, usage = res
+                map_usages.append(usage)
+                for q in batch:
+                    a = answers[q["id"]]
+                    per_q[q["id"]].append(
+                        {"part": pi, "refused": a["refused"], "answer": a["answer"]}
+                    )
+            if i % 10 == 0:
+                print(f"  mapped {i}/{len(prepared)} part-batches", flush=True)
+
+    rows: list[dict] = []
+    reduce_usages: list[dict] = []
+    for q in questions:
+        parts_res = sorted(per_q.get(q["id"], []), key=lambda r: r["part"])
+        final = answerer.scan_finalize(q["question"], parts_res, valid)
+        if final["usage"]:
+            reduce_usages.append(final["usage"])
+        rows.append(
+            {
+                "id": q["id"],
+                "system": label,
+                "slice": q["slice"],
+                "retrieved_ids": [],
+                "judge_ids": final["cited_ids"],
+                **final,
+                "arm": "scan-1m",
+                "seed": seed,
+                "n_parts": len(parts),
+                "part_tokens": part_tokens,
+                "per_part": [
+                    {"part": r["part"], "refused": r["refused"], "answer": r["answer"]}
+                    for r in parts_res
+                ],
+                "gold": {"gold_present": True},
+            }
+        )
+
+    meta = {
+        "arm": "scan-1m",
+        "seed": seed,
+        "n_parts": len(parts),
+        "part_tokens": part_tokens,
+        "n_map_batches": len(prepared),
+        "fallback_batches": fallback_batches,
+        "n_questions": len(questions),
+        "map_usage_total": merge_usage(map_usages),
+        "reduce_usage_total": merge_usage(reduce_usages),
+    }
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    meta_path = RUNS_DIR / f"meta_{label}.json"
+    meta_path.write_text(json.dumps(meta, indent=1), encoding="utf-8", newline="\n")
+    print("wrote", meta_path)
+    print(
+        f"  map batches: {len(prepared)} ({fallback_batches} fallback), reduce calls: {len(reduce_usages)}"
+    )
+    return rows
+
+
 def _answer_longctx(args: argparse.Namespace, label: str, chunks, by_id, questions) -> list[dict]:
     arm = args.system
     seed = arm_seed(arm)
     print(f"arm {arm}: seed {seed}, {len(questions)} questions")
 
-    if arm == "scan-1m":
-        parts = corpus_parts(chunks, SCAN_PART_BUDGET)
-        part_tokens = [chunks_tokens(p) for p in parts]
-        print(f"  {len(parts)} parts, tokens: {part_tokens}")
-        prepared = [(q, parts) for q in questions]
-
-        def work(pair):
-            q, pts = pair
-            per_part = []
-            usages = []
-            for pi, part in enumerate(pts):
-                res = answerer.answer_question(q["question"], part)
-                usages.append(res["usage"])
-                per_part.append({"part": pi, "refused": res["refused"], "answer": res["answer"]})
-            valid = {c["id"] for pt in pts for c in pt}
-            red = answerer.reduce_answers(q["question"], [p["answer"] for p in per_part], valid)
-            usages.append(red["usage"])
-            return {
-                "id": q["id"],
-                "system": label,
-                "slice": q["slice"],
-                "retrieved_ids": [],
-                "judge_ids": red["cited_ids"],
-                **red,
-                "arm": arm,
-                "seed": seed,
-                "n_parts": len(pts),
-                "part_tokens": part_tokens,
-                "per_part": per_part,
-                "gold": {"gold_present": True},
-                "usage": merge_usage(usages),
-            }
-
-    elif arm in RANDOM_BUDGETS:
+    if arm in RANDOM_BUDGETS:
         budget = RANDOM_BUDGETS[arm]
         pile = random_pile(chunks, budget, seed)
         pile_ids = {c["id"] for c in pile}
@@ -172,10 +245,15 @@ def cmd_answer(args: argparse.Namespace) -> int:
     questions = load_questions()
     if args.limit:
         questions = questions[: args.limit]
+    if args.sample_per_slice:
+        questions = _sample_per_slice(questions, args.sample_per_slice)
+        print(f"sampled first {args.sample_per_slice} per slice -> {len(questions)} questions")
 
     label = args.name or args.system
 
-    if args.system in LONGCTX_NAMES:
+    if args.system == "scan-1m":
+        rows = _scan_rows(args, label, chunks, by_id, questions)
+    elif args.system in LONGCTX_NAMES:
         rows = _answer_longctx(args, label, chunks, by_id, questions)
     else:
         retriever = build_retriever(args.system, chunks)
@@ -221,6 +299,9 @@ def cmd_judge(args: argparse.Namespace) -> int:
         rows = [json.loads(line) for line in fh if line.strip()]
 
     def work(row):
+        if row.get("refused"):
+            # verbatim refusal: mechanical verdict per the documented rubric
+            return {**row, "judge_usage": {}, "verdict": judge_mod.mechanical_verdict(row)}
         q = qmap[row["id"]]
         msgs = judge_mod.build_judge_messages(row, q, by_id)
         usage: dict = {}
@@ -280,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--sample-per-slice", type=int, default=None)
     p.set_defaults(func=cmd_answer)
 
     p = sub.add_parser("judge")
