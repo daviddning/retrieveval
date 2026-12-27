@@ -123,7 +123,9 @@ def answer_batch(
     does not split cleanly (caller falls back to per-question calls).
     """
     usage: dict = {}
-    content = (chat_fn(build_batch_messages(questions, chunks), usage_out=usage) or "").strip()
+    content = (
+        chat_fn(build_batch_messages(questions, chunks), usage_out=usage, max_tokens=8000) or ""
+    ).strip()
     answers = parse_batch_answers(content, len(questions))
     if answers is None:
         return None
