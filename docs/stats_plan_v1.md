@@ -53,3 +53,13 @@ failure.
 - The 50-question rungs stay suggestive regardless of p-values (small n).
 - H1/H2 are reported either way; the plan does not depend on the direction
   of the outcome.
+
+## Amendment (2026-12-30, pre-run)
+
+The registered second-judge route `z-ai/glm-5.3:free` returned upstream 429s
+(shared provider pool saturated — the same condition documented in
+project-log §13 v2.3) on a single smoke call. The panel instead runs on the
+paid `z-ai/glm-5.3-flash` via OpenRouter: same GLM-5.3 family, $0.075/M
+input, $0.25/M output (live OpenRouter model listing, 2026-12-30), estimated
+under $0.05 for the full panel. Everything else in the registration is
+unchanged. No panel result had been seen when this amendment was committed.
