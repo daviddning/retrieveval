@@ -24,7 +24,7 @@ from ..paths import MANIFEST_DIR, RAW_DIR
 MIN_BODY_CHARS = 200
 MIN_COMMENTS = 2
 COMMENTS_PER_THREAD = 3
-TARGET_THREADS = 5_500
+TARGET_THREADS = 11_000
 MAX_PAGES = 400
 PAGE_SLEEP = 0.4
 
@@ -158,6 +158,9 @@ def main() -> int:
     seen = {int(p.stem) for p in ISSUES_DIR.glob("*.json")}
     if pages:
         print(f"resuming walk: {pages} pages, {kept} threads kept")
+    elif seen:
+        kept = len(seen)  # fresh start over an existing partial fetch
+        print(f"continuing collection: {kept} threads already on disk")
 
     while kept < TARGET_THREADS and pages < MAX_PAGES:
         data = _graphql(token, cursor)
