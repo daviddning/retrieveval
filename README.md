@@ -93,7 +93,8 @@ CI gate that fails when quality drops.
 
 Milestone 1: retrieval + generation measured on the frozen set; CI gate in place.
 Milestone 2: long-context baseline + cost-accuracy frontier — done (see the v2 table above).
-Milestone 3 (in progress): second corpus — k8s issue threads fetched, chunked and
-scale-matched (~3.0M tokens); 150 draft questions awaiting the human audit
+Milestone 3 (in progress): second corpus — k8s issue threads fetched and chunked
+(12.9K chunks, ~8.7M tokens: ~2.6x the docs corpus, chunk granularity matched);
+150 draft questions awaiting the human audit
 (docs/eval_authoring_protocol.md); experiment launcher ready (scripts/launch_corpus2.py).
 Not yet: agentic retrieval, MCP endpoint.

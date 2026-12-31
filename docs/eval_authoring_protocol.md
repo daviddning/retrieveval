@@ -14,9 +14,14 @@ refuses to run if the raw threads do not match.
 
 Chunking (`retrieveval.ingest.issues_chunk`): title+body and per-comment
 sections, any section over 600 words truncated to its first 600 (issue logs
-carry the error in the head), consecutive sections packed into <= 600-word
-chunks, ids `issues/<n>#<i>` — the docs Chunk schema exactly.
-Result: 12,866 chunks, ~3.01M tokens (docs corpus ~3.0M — scale-matched).
+carry the error in the head), consecutive sections packed into ~600-word
+chunks (the breadcrumb line pushes ~8% of chunks slightly over, max 642 —
+the same artifact the docs corpus has), ids `issues/<n>#<i>` — the docs Chunk
+schema exactly.
+Result: 12,866 chunks, ~8.7M tokens by the repo's chars/4 estimator. The docs
+corpus is ~3.35M by the same estimator — this corpus is ~2.6x larger: chunk
+granularity is matched (600-word chunks), total scale is not, and that is
+stated rather than hidden.
 
 ## Sampling (recorded in `eval/sample_issues.json`, seed 20261230)
 
