@@ -49,6 +49,29 @@ def build_judge_messages(answer_row: dict, question: dict, chunks_by_id: dict) -
     return [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": user}]
 
 
+def validation_case(row: dict, bm25) -> tuple[dict, dict]:
+    """Re-derive the judge inputs for a hand-labelled validation row.
+
+    Deterministic BM25 top-5 over the frozen corpus — the same construction
+    as the original validation run — so re-judging (validate_judge.py, the
+    cross-judge panel) sees identical passages.
+    """
+    ids = [h.chunk_id for h in bm25.search(row["question"], 5)]
+    answer_row = {
+        "id": row["id"],
+        "slice": row["slice"],
+        "retrieved_ids": ids,
+        "answer": row["answer"],
+    }
+    question = {
+        "id": row["id"],
+        "slice": row["slice"],
+        "question": row["question"],
+        "gold_answer": row.get("gold_answer", ""),
+    }
+    return answer_row, question
+
+
 def parse_verdict(text: str) -> dict:
     """Extract the JSON verdict from the judge's reply (tolerant of fences/prose)."""
     match = re.search(r"\{.*\}", text or "", re.DOTALL)

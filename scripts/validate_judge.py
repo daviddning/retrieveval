@@ -40,19 +40,7 @@ def main() -> int:
     out_rows = []
     c_agree = c_n = r_agree = r_n = 0
     for row in rows:
-        ids = [h.chunk_id for h in bm25.search(row["question"], 5)]
-        answer_row = {
-            "id": row["id"],
-            "slice": row["slice"],
-            "retrieved_ids": ids,
-            "answer": row["answer"],
-        }
-        q = {
-            "id": row["id"],
-            "slice": row["slice"],
-            "question": row["question"],
-            "gold_answer": row.get("gold_answer", ""),
-        }
+        answer_row, q = judge_mod.validation_case(row, bm25)
         raw = chat(
             judge_mod.build_judge_messages(answer_row, q, by_id), json_mode=True, max_tokens=2000
         )

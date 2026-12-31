@@ -20,12 +20,13 @@ import argparse
 import json
 import random
 
+from retrieveval.analysis import read_jsonl
 from retrieveval.corpus import load_chunks
 from retrieveval.generation import judge as judge_mod
 from retrieveval.llm import chat
 from retrieveval.paths import REPO_ROOT
 from retrieveval.retrieval.bm25 import BM25Index
-from retrieveval.stats import cohens_kappa
+from retrieveval.stats import SEED, cohens_kappa
 
 EVAL = REPO_ROOT / "eval"
 RUNS = REPO_ROOT / "runs"
@@ -33,12 +34,6 @@ OUT = EVAL / "judge_panel_v1.jsonl"
 SUMMARY = EVAL / "judge_panel_v1_summary.json"
 STUDY_ARMS = ("hybrid-5", "scan-1m", "hybrid-k200", "random-128k")
 PER_ARM = 15
-SEED = 88
-
-
-def _jsonl(path) -> list[dict]:
-    text = path.read_text(encoding="utf-8")
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def _agree(pairs: list) -> dict:
@@ -56,32 +51,22 @@ def _kappa(pairs: list) -> float | None:
 
 
 def build_jobs(done: set[str], by_id: dict) -> list[dict]:
-    questions = {q["id"]: q for q in _jsonl(EVAL / "questions.jsonl")}
+    questions = {q["id"]: q for q in read_jsonl(EVAL / "questions.jsonl")}
     bm25 = BM25Index(list(by_id.values()))
 
     jobs = []
-    for row in _jsonl(EVAL / "judge_validation_v2.jsonl"):
+    for row in read_jsonl(EVAL / "judge_validation_v2.jsonl"):
         key = f"validation:{row['id']}"
         if key in done:
             continue
-        ids = [h.chunk_id for h in bm25.search(row["question"], 5)]
+        answer_row, question = judge_mod.validation_case(row, bm25)
         jobs.append(
             {
                 "key": key,
                 "source": "validation",
                 "arm": None,
-                "answer_row": {
-                    "id": row["id"],
-                    "slice": row["slice"],
-                    "retrieved_ids": ids,
-                    "answer": row["answer"],
-                },
-                "question": {
-                    "id": row["id"],
-                    "slice": row["slice"],
-                    "question": row["question"],
-                    "gold_answer": row.get("gold_answer", ""),
-                },
+                "answer_row": answer_row,
+                "question": question,
                 "primary": row.get("judge_v2") or row.get("judge"),
                 "human": row.get("human"),
             }
@@ -90,7 +75,9 @@ def build_jobs(done: set[str], by_id: dict) -> list[dict]:
     rng = random.Random(SEED)
     for arm in STUDY_ARMS:
         candidates = [
-            r for r in _jsonl(RUNS / f"judged_{arm}.jsonl") if not r["verdict"].get("mechanical")
+            r
+            for r in read_jsonl(RUNS / f"judged_{arm}.jsonl")
+            if not r["verdict"].get("mechanical")
         ]
         for row in rng.sample(candidates, min(PER_ARM, len(candidates))):
             key = f"{arm}:{row['id']}"
@@ -160,7 +147,7 @@ def main() -> int:
     ap.add_argument("--model", default="z-ai/glm-5.3-flash")
     args = ap.parse_args()
 
-    rows = _jsonl(OUT) if OUT.exists() else []
+    rows = read_jsonl(OUT) if OUT.exists() else []
     done = {r["key"] for r in rows}
     by_id = {c["id"]: c for c in load_chunks()}
     jobs = build_jobs(done, by_id)
