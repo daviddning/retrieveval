@@ -14,9 +14,11 @@ DEPTH = 50  # candidates taken from each ranker before fusing
 
 
 class HybridIndex:
-    def __init__(self, chunks: list[dict], depth: int = DEPTH, rrf_k: int = RRF_K):
+    def __init__(
+        self, chunks: list[dict], depth: int = DEPTH, rrf_k: int = RRF_K, dense_index=None
+    ):
         self.bm25 = BM25Index(chunks)
-        self.dense = DenseIndex(chunks)
+        self.dense = DenseIndex(chunks, index_path=dense_index)
         self.depth = depth
         self.rrf_k = rrf_k
 

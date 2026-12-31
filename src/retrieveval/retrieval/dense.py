@@ -7,6 +7,8 @@ together if the chunker changes.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ..paths import INDEX_DIR
 from . import Hit
 
@@ -20,9 +22,10 @@ def _model():
     return SentenceTransformer(MODEL_NAME, device="cpu")
 
 
-def build_dense_index(chunks: list[dict], batch_size: int = 32):
+def build_dense_index(chunks: list[dict], index_path: Path | None = None, batch_size: int = 32):
     import faiss
 
+    path = index_path or INDEX_PATH
     model = _model()
     emb = model.encode(
         [c["text"] for c in chunks],
@@ -31,22 +34,22 @@ def build_dense_index(chunks: list[dict], batch_size: int = 32):
         show_progress_bar=True,
         convert_to_numpy=True,
     ).astype("float32")
-
     index = faiss.IndexFlatIP(emb.shape[1])
     index.add(emb)
-    INDEX_DIR.mkdir(parents=True, exist_ok=True)
-    faiss.write_index(index, str(INDEX_PATH))
-    return INDEX_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    faiss.write_index(index, str(path))
+    return path
 
 
 class DenseIndex:
-    def __init__(self, chunks: list[dict]):
+    def __init__(self, chunks: list[dict], index_path: Path | None = None):
         import faiss
 
-        if not INDEX_PATH.exists():
-            build_dense_index(chunks)
+        path = index_path or INDEX_PATH
+        if not path.exists():
+            build_dense_index(chunks, path)
         self.model = _model()
-        self.index = faiss.read_index(str(INDEX_PATH))
+        self.index = faiss.read_index(str(path))
         self.chunk_ids = [c["id"] for c in chunks]
         if self.index.ntotal != len(self.chunk_ids):
             raise ValueError(

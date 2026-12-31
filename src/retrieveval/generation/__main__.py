@@ -15,7 +15,7 @@ import json
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-from ..corpus import load_chunks
+from ..corpus import corpus_paths, load_chunks
 from ..evaluation.runner import load_questions
 from ..llm import chat
 from ..longcontext import chunks_tokens, corpus_parts, gold_included, oracle_pile, random_pile
@@ -240,9 +240,10 @@ def _answer_longctx(args: argparse.Namespace, label: str, chunks, by_id, questio
 
 
 def cmd_answer(args: argparse.Namespace) -> int:
-    chunks = load_chunks()
+    paths = corpus_paths(args.corpus)
+    chunks = load_chunks(paths["chunks"])
     by_id = {c["id"]: c for c in chunks}
-    questions = load_questions()
+    questions = load_questions(paths["questions"])
     if args.limit:
         questions = questions[: args.limit]
     if args.sample_per_slice:
@@ -290,9 +291,10 @@ def cmd_answer(args: argparse.Namespace) -> int:
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
-    chunks = load_chunks()
+    paths = corpus_paths(args.corpus)
+    chunks = load_chunks(paths["chunks"])
     by_id = {c["id"]: c for c in chunks}
-    qmap = {q["id"]: q for q in load_questions()}
+    qmap = {q["id"]: q for q in load_questions(paths["questions"])}
 
     label = args.name or args.system
     with answers_path(label).open(encoding="utf-8") as fh:
@@ -362,12 +364,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--sample-per-slice", type=int, default=None)
+    p.add_argument("--corpus", default="docs", choices=["docs", "issues"])
     p.set_defaults(func=cmd_answer)
 
     p = sub.add_parser("judge")
     p.add_argument("--system", choices=[*SYSTEM_NAMES, *LONGCTX_NAMES], required=True)
     p.add_argument("--name", default=None, help="output label (defaults to --system)")
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--corpus", default="docs", choices=["docs", "issues"])
     p.set_defaults(func=cmd_judge)
 
     p = sub.add_parser("report")

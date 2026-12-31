@@ -10,8 +10,14 @@ DEPTH = 50  # candidates from the hybrid retriever that get reranked
 
 
 class RerankedHybrid:
-    def __init__(self, chunks: list[dict], model_name: str = MODEL_NAME, depth: int = DEPTH):
-        self.base = HybridIndex(chunks)
+    def __init__(
+        self,
+        chunks: list[dict],
+        model_name: str = MODEL_NAME,
+        depth: int = DEPTH,
+        dense_index=None,
+    ):
+        self.base = HybridIndex(chunks, dense_index=dense_index)
         self.depth = depth
         self.model_name = model_name
         self._texts = {c["id"]: c["text"] for c in chunks}
