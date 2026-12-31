@@ -38,12 +38,15 @@ def _row(
         "id": id,
         "slice": slice,
         "question": question,
-        "gold_answer": kw.get("gold_answer", "It refuses to start."),
         "answerable": answerable,
         "relevant_chunk_ids": list(chunks) if chunks is not None else [],
     }
-    if check_term is not None:
-        row["check_term"] = check_term
+    if slice == "trap":
+        row["gold_answer"] = None
+        row["trap_type"] = kw.get("trap_type", "other_tool")
+        row["absence_check"] = {"term": check_term or "notaword", "hits": 0}
+    else:
+        row["gold_answer"] = kw.get("gold_answer", "It refuses to start.")
     return row
 
 
@@ -117,3 +120,10 @@ def test_absence_flags_traps_whose_term_exists():
     ]
     flags = absence_flags(rows, CHUNKS)
     assert len(flags) == 1 and "q013" in flags[0]
+
+
+def test_trap_without_absence_check_is_a_schema_error():
+    row = _row(id="q015", slice="trap", answerable=False, chunks=None)
+    del row["absence_check"]
+    errors = schema_errors([row], VALID_IDS, expected={"answerable": 0, "multi_hop": 0, "trap": 1})
+    assert any("absence_check" in e for e in errors)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-_REQUIRED_FIELDS = ("id", "slice", "question", "gold_answer", "answerable", "relevant_chunk_ids")
+_REQUIRED_FIELDS = ("id", "slice", "question", "answerable", "relevant_chunk_ids")
 _SCORED_SLICES = ("answerable", "multi_hop")
 
 
@@ -46,7 +46,8 @@ def schema_errors(
                 errors.append(f"{rid}: missing field {field!r}")
         if not (row.get("question") or "").strip():
             errors.append(f"{rid}: empty question")
-        if not (row.get("gold_answer") or "").strip():
+        sl = row.get("slice")
+        if sl in _SCORED_SLICES and not (row.get("gold_answer") or "").strip():
             errors.append(f"{rid}: empty gold_answer")
         rel = row.get("relevant_chunk_ids") or []
         unknown = [c for c in rel if c not in valid_ids]
@@ -63,6 +64,8 @@ def schema_errors(
                 errors.append(f"{rid}: trap must be answerable=false")
             if rel:
                 errors.append(f"{rid}: trap must not carry relevant_chunk_ids")
+            if not (row.get("absence_check") or {}).get("term"):
+                errors.append(f"{rid}: trap needs absence_check with a term")
         else:
             errors.append(f"{rid}: unknown slice {sl!r}")
     _multi_hop_defects(rows, errors)
@@ -117,13 +120,13 @@ def duplicate_pairs(rows: list[dict], threshold: float = 0.7) -> list[str]:
 
 
 def absence_flags(rows: list[dict], chunks: list[dict]) -> list[str]:
-    """Traps whose check_term actually appears in the corpus (hard flag)."""
+    """Traps whose recorded absence-check term actually appears in the corpus."""
     flags: list[str] = []
     corpus_text = " \n".join(c.get("text") or "" for c in chunks).lower()
     for row in rows:
-        if row.get("slice") != "trap" or not row.get("check_term"):
+        if row.get("slice") != "trap":
             continue
-        term = row["check_term"].strip().lower()
+        term = str((row.get("absence_check") or {}).get("term") or "").strip().lower()
         if term and term in corpus_text:
-            flags.append(f"{row.get('id')}: check_term {row['check_term']!r} appears in the corpus")
+            flags.append(f"{row.get('id')}: absence_check term {term!r} appears in the corpus")
     return flags
