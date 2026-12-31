@@ -119,6 +119,33 @@ def duplicate_pairs(rows: list[dict], threshold: float = 0.7) -> list[str]:
     return flags
 
 
+def apply_decisions(rows: list[dict], decisions: list[dict]) -> list[dict]:
+    """Map audit decisions onto draft rows: keep / fix / skip, last decision wins.
+
+    Rows with no decision are kept by the mapping; the audit CLI enforces
+    full-coverage before writing the frozen file.
+    """
+    by_id = {row["id"]: row for row in rows}
+    state: dict[str, dict | None] = {}
+    for d in decisions:
+        rid = d.get("id")
+        if rid not in by_id:
+            continue
+        action = d.get("action")
+        if action == "skip":
+            state[rid] = None
+        elif action == "fix":
+            row = dict(by_id[rid])
+            if d.get("question"):
+                row["question"] = d["question"]
+            if d.get("gold_answer"):
+                row["gold_answer"] = d["gold_answer"]
+            state[rid] = row
+        elif action == "keep":
+            state[rid] = by_id[rid]
+    return [state.get(row["id"], row) for row in rows if state.get(row["id"], row) is not None]
+
+
 def absence_flags(rows: list[dict], chunks: list[dict]) -> list[str]:
     """Traps whose recorded absence-check term actually appears in the corpus."""
     flags: list[str] = []
