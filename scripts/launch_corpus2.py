@@ -37,8 +37,20 @@ def run(*args: str) -> None:
         sys.exit(1)
 
 
+def answered(name: str) -> bool:
+    return (RUNS / f"answers_{name}.jsonl").exists()
+
+
 def judged(name: str) -> bool:
     return (RUNS / f"judged_{name}.jsonl").exists()
+
+
+def meta_usage() -> dict:
+    """Scan map-batch usage lives in a sidecar (same source as analyze_longcontext)."""
+    path = RUNS / "meta_issues-scan-1m.json"
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("map_usage_total") or {}
 
 
 def main() -> int:
@@ -98,13 +110,15 @@ def main() -> int:
     # stage 2: answer + judge, 4 retrieval systems (API spend)
     for name in SYSTEMS:
         label = f"issues-{name}"
-        if not judged(label):
+        if not answered(label):
             run(*G, "answer", "--corpus", "issues", "--system", name, "--name", label)
+        if not judged(label):
             run(*G, "judge", "--corpus", "issues", "--system", name, "--name", label)
 
     # stage 3: whole-corpus scan arm (API spend)
-    if not judged("issues-scan-1m"):
+    if not answered("issues-scan-1m"):
         run(*G, "answer", "--corpus", "issues", "--system", SCAN, "--name", "issues-scan-1m")
+    if not judged("issues-scan-1m"):
         run(*G, "judge", "--corpus", "issues", "--system", SCAN, "--name", "issues-scan-1m")
 
     # stage 4: generation summary
@@ -151,7 +165,9 @@ def main() -> int:
         text = (RUNS / "judged_issues-scan-1m.jsonl").read_text(encoding="utf-8")
         rows = [json.loads(line) for line in text.splitlines() if line.strip()]
         scan_path.write_text(
-            json.dumps(summarize_arm(rows), indent=1) + "\n", encoding="utf-8", newline="\n"
+            json.dumps(summarize_arm(rows, extra_usage=meta_usage()), indent=1) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
         log(f"wrote {scan_path}")
 
