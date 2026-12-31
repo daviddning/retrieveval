@@ -257,7 +257,7 @@ def cmd_answer(args: argparse.Namespace) -> int:
     elif args.system in LONGCTX_NAMES:
         rows = _answer_longctx(args, label, chunks, by_id, questions)
     else:
-        retriever = build_retriever(args.system, chunks)
+        retriever = build_retriever(args.system, chunks, dense_index=paths["dense_index"])
         prepared = [
             (q, [h.chunk_id for h in retriever.search(q["question"], args.k)]) for q in questions
         ]
