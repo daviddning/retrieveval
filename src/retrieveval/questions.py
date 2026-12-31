@@ -147,13 +147,21 @@ def apply_decisions(rows: list[dict], decisions: list[dict]) -> list[dict]:
 
 
 def absence_flags(rows: list[dict], chunks: list[dict]) -> list[str]:
-    """Traps whose recorded absence-check term actually appears in the corpus."""
+    """Trap validity: absence terms must miss the corpus and be unique across traps."""
     flags: list[str] = []
     corpus_text = " \n".join(c.get("text") or "" for c in chunks).lower()
+    term_ids: dict[str, list[str]] = {}
     for row in rows:
         if row.get("slice") != "trap":
             continue
+        rid = str(row.get("id"))
         term = str((row.get("absence_check") or {}).get("term") or "").strip().lower()
-        if term and term in corpus_text:
-            flags.append(f"{row.get('id')}: absence_check term {term!r} appears in the corpus")
+        if not term:
+            continue
+        term_ids.setdefault(term, []).append(rid)
+        if term in corpus_text:
+            flags.append(f"{rid}: absence_check term {term!r} appears in the corpus")
+    for term, ids in term_ids.items():
+        if len(ids) > 1:
+            flags.append(f"{'/'.join(ids)}: duplicate absence term {term!r}")
     return flags

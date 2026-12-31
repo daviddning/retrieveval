@@ -127,3 +127,12 @@ def test_trap_without_absence_check_is_a_schema_error():
     del row["absence_check"]
     errors = schema_errors([row], VALID_IDS, expected={"answerable": 0, "multi_hop": 0, "trap": 1})
     assert any("absence_check" in e for e in errors)
+
+
+def test_absence_flags_duplicate_terms_across_traps():
+    rows = [
+        _row(id="q016", slice="trap", answerable=False, chunks=None, check_term="helm dep update"),
+        _row(id="q017", slice="trap", answerable=False, chunks=None, check_term="helm dep update"),
+    ]
+    flags = absence_flags(rows, CHUNKS)
+    assert len(flags) == 1 and "q016" in flags[0] and "q017" in flags[0]
