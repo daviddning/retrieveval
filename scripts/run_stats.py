@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from retrieveval.analysis import read_jsonl
 from retrieveval.paths import REPO_ROOT
 from retrieveval.stats import (
     ALPHA,
@@ -23,11 +24,6 @@ from retrieveval.stats import (
 EXPORT = REPO_ROOT / "results" / "per_question_v1.jsonl"
 OUT = REPO_ROOT / "results" / "stats_v1.json"
 SCORED = ("answerable", "multi_hop")
-
-
-def load_rows() -> list[dict]:
-    text = EXPORT.read_text(encoding="utf-8")
-    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def arm_summary(rows: list[dict]) -> dict:
@@ -93,15 +89,16 @@ def paired(arm_a: str, arm_b: str, rows: list[dict]) -> dict:
 
 
 def main() -> int:
-    rows = load_rows()
+    rows = read_jsonl(EXPORT)
     arms = {
         arm: arm_summary([r for r in rows if r["arm"] == arm])
         for arm in sorted({r["arm"] for r in rows})
     }
     h1 = paired("hybrid-5", "scan-1m", rows)
     h2 = paired("hybrid-k200", "random-128k", rows)
-    if "p_exact" in h1 and "p_exact" in h2:
-        h1["p_holm"], h2["p_holm"] = holm([h1["p_exact"], h2["p_exact"]])
+    available = [h for h in (h1, h2) if "p_exact" in h]
+    for h, p in zip(available, holm([h["p_exact"] for h in available])):
+        h["p_holm"] = p
     for h in (h1, h2):
         if "boot" not in h:
             continue
