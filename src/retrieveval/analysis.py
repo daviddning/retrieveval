@@ -6,6 +6,7 @@ Pure functions over judged rows (runs/judged_*.jsonl) plus the scan sidecar
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 
 # DeepSeek API off-peak rates (weekends are fully off-peak), 2026-12.
@@ -14,6 +15,12 @@ PROMPT_HIT_USD_PER_MTOK = 0.003
 COMPLETION_USD_PER_MTOK = 0.60
 # All-miss prompt-only reference; actual cache-aware estimate is emitted separately.
 REFERENCE_USD_PER_MTOK_PROMPT = PROMPT_MISS_USD_PER_MTOK
+
+
+def read_jsonl(path) -> list[dict]:
+    """Parse a JSONL file into rows, skipping blank lines."""
+    text = path.read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def _usage_counts(value: dict | None) -> tuple[int, int, int]:
@@ -32,10 +39,25 @@ def _completion_tokens(value: dict | None) -> int:
     return int(((value or {}).get("usage") or {}).get("completion_tokens", 0))
 
 
+def row_token_counts(row: dict) -> tuple[int, int, int, int]:
+    """(prompt, cache-hit, cache-miss, completion) tokens for one judged row.
+
+    Sums the answerer and judge usage blocks; the single source of truth for
+    per-row token accounting (export, arm summaries, cost tables).
+    """
+    prompt = hit = miss = completion = 0
+    for source in (row.get("usage"), row.get("judge_usage")):
+        p, h, m = _usage_counts(source)
+        prompt += p
+        hit += h
+        miss += m
+        completion += _completion_tokens(source)
+    return prompt, hit, miss, completion
+
+
 def row_tokens(row: dict) -> tuple[int, int]:
     """(prompt, completion) tokens actually spent on this row (answer + judge)."""
-    prompt = _usage_counts(row.get("usage"))[0] + _usage_counts(row.get("judge_usage"))[0]
-    completion = _completion_tokens(row.get("usage")) + _completion_tokens(row.get("judge_usage"))
+    prompt, _hit, _miss, completion = row_token_counts(row)
     return prompt, completion
 
 
@@ -62,10 +84,9 @@ def summarize_arm(
     cache_hit = 0
     cache_miss = 0
     for row in rows:
-        for source in (row.get("usage"), row.get("judge_usage")):
-            _prompt, hit, miss = _usage_counts(source)
-            cache_hit += hit
-            cache_miss += miss
+        _prompt, hit, miss, _completion = row_token_counts(row)
+        cache_hit += hit
+        cache_miss += miss
     extra_prompt, extra_hit, extra_miss = _usage_counts(extra_usage)
     prompt += extra_prompt
     cache_hit += extra_hit
