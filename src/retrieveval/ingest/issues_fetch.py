@@ -54,7 +54,7 @@ query($cursor: String) {
         body
         closedAt
         author { login }
-        comments(first: 3, orderBy: {field: UPDATED_AT, direction: DESC}) {
+        comments(first: __COMMENTS__, orderBy: {field: UPDATED_AT, direction: DESC}) {
           totalCount
           nodes { author { login } body }
         }
@@ -63,6 +63,8 @@ query($cursor: String) {
   }
 }
 """
+# GraphQL has braces everywhere, so the count is substituted rather than formatted.
+ISSUES_QUERY = ISSUES_QUERY.replace("__COMMENTS__", str(COMMENTS_PER_THREAD))
 
 
 def _is_bot(login: str | None) -> bool:
@@ -155,7 +157,7 @@ def main() -> int:
 
     ISSUES_DIR.mkdir(parents=True, exist_ok=True)
     cursor, pages, kept = _load_progress()
-    seen = {int(p.stem) for p in ISSUES_DIR.glob("*.json")}
+    seen = {int(p.stem) for p in ISSUES_DIR.glob("*.json") if p.stem.isdigit()}
     if pages:
         print(f"resuming walk: {pages} pages, {kept} threads kept")
     elif seen:
