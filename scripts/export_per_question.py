@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from retrieveval.analysis import _completion_tokens, _usage_counts
+from retrieveval.analysis import read_jsonl, row_token_counts
 from retrieveval.paths import REPO_ROOT
 
 RUNS = REPO_ROOT / "runs"
@@ -21,15 +21,14 @@ OUT = REPO_ROOT / "results" / "per_question_v1.jsonl"
 
 
 def to_row(arm: str, row: dict) -> dict:
-    """Flatten one judged row: verdict fields + answerer/judge token usage."""
+    """Flatten one judged row: verdict fields + answerer/judge token usage.
+
+    `answered` is strict (verdict.refused is False); every row in the frozen
+    study carries an explicit refused verdict, so it matches the loose
+    definition in analysis.summarize_arm on this data.
+    """
     verdict = row["verdict"]
-    prompt = hit = miss = completion = 0
-    for source in (row.get("usage"), row.get("judge_usage")):
-        p, h, m = _usage_counts(source)
-        prompt += p
-        hit += h
-        miss += m
-        completion += _completion_tokens(source)
+    prompt, hit, miss, completion = row_token_counts(row)
     out = {
         "arm": arm,
         "id": row["id"],
@@ -57,8 +56,7 @@ def main() -> int:
     rows = []
     for path in sorted(RUNS.glob("judged_*.jsonl")):
         arm = path.stem.removeprefix("judged_")
-        text = path.read_text(encoding="utf-8")
-        arm_rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+        arm_rows = read_jsonl(path)
         rows.extend(to_row(arm, r) for r in arm_rows)
         scored = sum(1 for r in arm_rows if r["slice"] != "trap")
         correct = sum(1 for r in arm_rows if r["verdict"].get("correct"))
