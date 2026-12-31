@@ -5,7 +5,7 @@ from __future__ import annotations
 SYSTEM_NAMES = ("bm25", "dense", "hybrid", "rerank")
 
 
-def build_retriever(name: str, chunks: list[dict], *, dense_index=None, rerank_model=None):
+def build_retriever(name: str, chunks: list[dict], *, dense_index=None):
     if name == "bm25":
         from .retrieval.bm25 import BM25Index
 
@@ -19,9 +19,7 @@ def build_retriever(name: str, chunks: list[dict], *, dense_index=None, rerank_m
 
         return HybridIndex(chunks, dense_index=dense_index)
     if name == "rerank":
-        from .retrieval.rerank import MODEL_NAME, RerankedHybrid
+        from .retrieval.rerank import RerankedHybrid
 
-        return RerankedHybrid(
-            chunks, model_name=rerank_model or MODEL_NAME, dense_index=dense_index
-        )
+        return RerankedHybrid(chunks, dense_index=dense_index)
     raise ValueError(f"unknown system: {name}")
