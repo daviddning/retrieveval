@@ -1,7 +1,7 @@
-"""Pure-python significance helpers for the frozen studies.
+"""Significance helpers for the frozen studies (stdlib + numpy; no scipy).
 
-No scipy: exact McNemar is a binomial tail sum, Holm is a running max over
-sorted p-values, and the paired bootstrap is joint index resampling.
+Exact McNemar is a binomial tail sum, Holm is a running max over sorted
+p-values, and the paired bootstrap is joint index resampling.
 Fixed-seed runs are bit-for-bit reproducible, so CI can recompute every
 published number from the tracked per-question export.
 """

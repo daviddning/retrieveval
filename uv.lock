@@ -1093,6 +1093,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "faiss-cpu" },
+    { name = "numpy" },
     { name = "pyyaml" },
     { name = "sentence-transformers" },
 ]
@@ -1106,6 +1107,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "faiss-cpu", specifier = ">=1.16.1" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "sentence-transformers", specifier = ">=6.3.0" },
 ]
