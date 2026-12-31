@@ -1,11 +1,12 @@
-"""Minimal OpenAI-compatible chat client for the DeepSeek API (no SDK).
+"""Minimal OpenAI-compatible chat client (no SDK).
 
-deepseek-flash by default, thinking disabled (fast, cheap, deterministic
-answers). Usage (tokens, served model, provider) is captured per call for
-the cost-accuracy study. Key/base URL come from DEEPSEEK_API_KEY /
-DEEPSEEK_BASE_URL, from the environment or the repo .env (gitignored).
-Network-level failures (server disconnects on huge prompts, resets, DNS)
-retry like any other transient error.
+deepseek-flash via the DeepSeek API by default, thinking disabled (fast,
+cheap, deterministic answers). Usage (tokens, served model, provider) is
+captured per call for the cost-accuracy study. Key/base URL come from the
+provider's env vars (DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL, or
+OPENROUTER_API_KEY / OPENROUTER_BASE_URL), from the environment or the repo
+.env (gitignored). Network-level failures (server disconnects on huge
+prompts, resets, DNS) retry like any other transient error.
 """
 
 from __future__ import annotations
@@ -21,6 +22,15 @@ from pathlib import Path
 DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
 MAX_RATE_LIMIT_RETRIES = 30
+# provider -> (api key env var, default base url, base url env var)
+PROVIDERS = {
+    "deepseek": ("DEEPSEEK_API_KEY", DEFAULT_BASE_URL, "DEEPSEEK_BASE_URL"),
+    "openrouter": (
+        "OPENROUTER_API_KEY",
+        "https://openrouter.ai/api/v1",
+        "OPENROUTER_BASE_URL",
+    ),
+}
 _ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 
 
@@ -50,11 +60,13 @@ def chat(
     messages: list[dict],
     *,
     model: str = DEFAULT_MODEL,
+    provider: str = "deepseek",
     temperature: float = 0.0,
     max_tokens: int = 2500,
     json_mode: bool = False,
     thinking: bool = False,
     attempts: int = 3,
+    max_rate_limit_retries: int = MAX_RATE_LIMIT_RETRIES,
     usage_out: dict | None = None,
     timeout: float = 600.0,
 ) -> str:
@@ -65,20 +77,25 @@ def chat(
     timeout is the socket timeout: million-token prefills can take minutes
     before the first response byte, so the default is generous.
     """
+    if provider not in PROVIDERS:
+        raise ValueError(f"unknown provider {provider!r}")
+    key_var, default_url, base_var = PROVIDERS[provider]
     payload = {
         "model": model,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
-        "thinking": {"type": "enabled" if thinking else "disabled"},
     }
+    if provider == "deepseek":
+        # DeepSeek-specific switch; OpenRouter normalizes its own reasoning knobs.
+        payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    key = _setting("DEEPSEEK_API_KEY")
+    key = _setting(key_var)
     if not key:
-        raise RuntimeError("DEEPSEEK_API_KEY not set (environment or repo .env)")
-    url = _setting("DEEPSEEK_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
+        raise RuntimeError(f"{key_var} not set (environment or repo .env)")
+    url = _setting(base_var, default_url).rstrip("/") + "/chat/completions"
 
     last_err: Exception | None = None
     attempt = 0
@@ -98,7 +115,7 @@ def chat(
                     {
                         "usage": data.get("usage") or {},
                         "served_model": data.get("model") or model,
-                        "provider": "deepseek",
+                        "provider": provider,
                     }
                 )
             return data["choices"][0]["message"]["content"] or ""
@@ -109,7 +126,7 @@ def chat(
                 break  # deterministic client errors: retrying cannot help
             if exc.code == 429:
                 rate_limited += 1
-                if rate_limited > MAX_RATE_LIMIT_RETRIES:
+                if rate_limited > max_rate_limit_retries:
                     break
                 time.sleep(_retry_after(exc))
                 continue
