@@ -77,10 +77,23 @@ CI gate that fails when quality drops.
     uv run python scripts/launch_day1.py                 # validation -> anchor -> oracle arms
     uv run python scripts/launch_day2.py                 # scan + matched 128K pair + analysis
 
+    # corpus 2: Kubernetes issues (--corpus issues on the shared CLIs)
+    GITHUB_TOKEN=$(gh auth token) uv run python -m retrieveval.ingest.issues_fetch
+    uv run python -m retrieveval.ingest.issues_chunk
+    uv run python -m retrieveval.retrieval dense --corpus issues --build
+    uv run python scripts/sample_issues_chunks.py
+    uv run python scripts/audit_questions.py            # review the draft questions
+    uv run python scripts/audit_questions.py --apply    # write eval/questions_issues.jsonl
+    uv run python scripts/validate_questions.py eval/questions_issues.jsonl --corpus issues
+    uv run python scripts/launch_corpus2.py             # the corpus-2 experiment
+
     uv run pytest -q
 
 ## Status
 
 Milestone 1: retrieval + generation measured on the frozen set; CI gate in place.
 Milestone 2: long-context baseline + cost-accuracy frontier — done (see the v2 table above).
-Not yet: other corpora (SEC/legal/API docs as config), agentic retrieval, MCP endpoint.
+Milestone 3 (in progress): second corpus — k8s issue threads fetched, chunked and
+scale-matched (~3.0M tokens); 150 draft questions awaiting the human audit
+(docs/eval_authoring_protocol.md); experiment launcher ready (scripts/launch_corpus2.py).
+Not yet: agentic retrieval, MCP endpoint.
