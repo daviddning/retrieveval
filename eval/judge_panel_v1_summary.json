@@ -1,0 +1,53 @@
+{
+ "second_judge": {
+  "provider": "openrouter",
+  "model": "z-ai/glm-5.3-flash"
+ },
+ "n_rows": 70,
+ "failed_last_run": 0,
+ "validation_vs_human": {
+  "correct": {
+   "n": 12,
+   "agree": 10,
+   "rate": 0.833
+  },
+  "refused": {
+   "n": 20,
+   "agree": 20,
+   "rate": 1.0
+  },
+  "kappa_refused": 1.0
+ },
+ "validation_vs_primary": {
+  "correct": {
+   "n": 12,
+   "agree": 11,
+   "rate": 0.917
+  },
+  "refused": {
+   "n": 20,
+   "agree": 20,
+   "rate": 1.0
+  }
+ },
+ "study_vs_primary": {
+  "correct": {
+   "n": 50,
+   "agree": 49,
+   "rate": 0.98
+  },
+  "refused": {
+   "n": 50,
+   "agree": 50,
+   "rate": 1.0
+  },
+  "kappa_correct": 0.79,
+  "kappa_refused": 1.0
+ },
+ "per_arm": {
+  "hybrid-5": 15,
+  "scan-1m": 15,
+  "hybrid-k200": 15,
+  "random-128k": 5
+ }
+}
