@@ -6,13 +6,14 @@ import json
 from pathlib import Path
 
 from .paths import CHUNKS_PATH, INDEX_DIR, PROCESSED_DIR, REPO_ROOT
+from .retrieval.dense import INDEX_PATH as DOCS_DENSE_INDEX
 
 # corpus name -> shared paths used by every pipeline stage.
 CORPORA = {
     "docs": {
         "chunks": CHUNKS_PATH,
         "questions": REPO_ROOT / "eval" / "questions.jsonl",
-        "dense_index": INDEX_DIR / "dense-bge-small-en-v1.5.faiss",
+        "dense_index": DOCS_DENSE_INDEX,
     },
     "issues": {
         "chunks": PROCESSED_DIR / "issues_chunks.jsonl",

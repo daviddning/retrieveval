@@ -18,11 +18,10 @@ import hashlib
 import json
 import sys
 
-from ..paths import PROCESSED_DIR
+from ..corpus import corpus_paths, load_chunks
+from ..longcontext import chunks_tokens
 from .chunk import MAX_WORDS, clean_prose
 from .issues_fetch import ISSUES_DIR, MANIFEST_PATH, issue_digest
-
-CHUNKS_PATH = PROCESSED_DIR / "issues_chunks.jsonl"
 
 
 def thread_sections(issue: dict) -> list[tuple[str, str]]:
@@ -110,7 +109,8 @@ def main() -> int:
         return 1
 
     chunks = [c for issue in issues for c in chunk_thread(issue)]
-    CHUNKS_PATH.write_text(
+    chunks_path = corpus_paths("issues")["chunks"]
+    chunks_path.write_text(
         "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks),
         encoding="utf-8",
         newline="\n",
@@ -118,14 +118,17 @@ def main() -> int:
 
     words = sorted(c["words"] for c in chunks)
     n = len(words)
-    total_words = sum(words)
     print(f"threads: {len(issues)}   chunks: {n}")
     if n:
         print(
             f"chunk words: min={words[0]} p50={words[n // 2]} p90={words[int(n * 0.9)]} max={words[-1]}"
         )
-        print(f"total ~{total_words / 1.3 / 1e6:.2f}M tokens (docs corpus: ~3.0M)")
-    print(f"wrote {CHUNKS_PATH}")
+        tok = chunks_tokens(chunks)
+        docs_path = corpus_paths("docs")["chunks"]
+        docs_tok = chunks_tokens(load_chunks(docs_path)) if docs_path.exists() else None
+        note = f"~{docs_tok / 1e6:.2f}M" if docs_tok else "n/a"
+        print(f"total ~{tok / 1e6:.2f}M tokens (chars/4 estimator; docs corpus {note})")
+    print(f"wrote {chunks_path}")
     return 0
 
 
