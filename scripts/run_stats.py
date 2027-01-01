@@ -10,16 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 
-from retrieveval.analysis import read_jsonl
+from retrieveval.analysis import paired_arms, read_jsonl
 from retrieveval.paths import REPO_ROOT
-from retrieveval.stats import (
-    ALPHA,
-    N_BOOT,
-    SEED,
-    holm,
-    mcnemar_exact,
-    paired_bootstrap_delta,
-)
+from retrieveval.stats import ALPHA, N_BOOT, SEED, holm
 
 EXPORT = REPO_ROOT / "results" / "per_question_v1.jsonl"
 OUT = REPO_ROOT / "results" / "stats_v1.json"
@@ -55,47 +48,14 @@ def arm_summary(rows: list[dict]) -> dict:
     }
 
 
-def paired(arm_a: str, arm_b: str, rows: list[dict]) -> dict:
-    """Compare arm_a minus arm_b on their shared scored questions."""
-    by_arm = {
-        arm: {r["id"]: r for r in rows if r["arm"] == arm and r["slice"] in SCORED}
-        for arm in (arm_a, arm_b)
-    }
-    shared = sorted(set(by_arm[arm_a]) & set(by_arm[arm_b]))
-    a_yes = [by_arm[arm_a][q]["correct"] is True for q in shared]
-    b_yes = [by_arm[arm_b][q]["correct"] is True for q in shared]
-    out: dict = {
-        "arms": [arm_a, arm_b],
-        "n_shared": len(shared),
-        "by_slice": {},
-    }
-    if not shared:
-        out["note"] = "no shared scored questions; nothing to test"
-        return out
-    out["boot"] = paired_bootstrap_delta(a_yes, b_yes)
-    out["discordant"] = {
-        "a_only": sum(a and not b for a, b in zip(a_yes, b_yes)),
-        "b_only": sum(b and not a for a, b in zip(a_yes, b_yes)),
-    }
-    out["p_exact"] = mcnemar_exact(out["discordant"]["a_only"], out["discordant"]["b_only"])
-    for sl in SCORED:
-        ids = [q for q in shared if by_arm[arm_a][q]["slice"] == sl]
-        out["by_slice"][sl] = {
-            "n": len(ids),
-            "a_correct": sum(by_arm[arm_a][q]["correct"] is True for q in ids),
-            "b_correct": sum(by_arm[arm_b][q]["correct"] is True for q in ids),
-        }
-    return out
-
-
 def main() -> int:
     rows = read_jsonl(EXPORT)
     arms = {
         arm: arm_summary([r for r in rows if r["arm"] == arm])
         for arm in sorted({r["arm"] for r in rows})
     }
-    h1 = paired("hybrid-5", "scan-1m", rows)
-    h2 = paired("hybrid-k200", "random-128k", rows)
+    h1 = paired_arms("hybrid-5", "scan-1m", rows)
+    h2 = paired_arms("hybrid-k200", "random-128k", rows)
     available = [h for h in (h1, h2) if "p_exact" in h]
     for h, p in zip(available, holm([h["p_exact"] for h in available])):
         h["p_holm"] = p

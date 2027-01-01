@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
+from .stats import mcnemar_exact, paired_bootstrap_delta
+
 # DeepSeek API off-peak rates (weekends are fully off-peak), 2026-12.
 PROMPT_MISS_USD_PER_MTOK = 0.15
 PROMPT_HIT_USD_PER_MTOK = 0.003
@@ -50,6 +52,40 @@ def _usage_counts(value: dict | None) -> tuple[int, int, int]:
 
 def _completion_tokens(value: dict | None) -> int:
     return int(((value or {}).get("usage") or {}).get("completion_tokens", 0))
+
+
+def paired_arms(arm_a: str, arm_b: str, rows: list[dict]) -> dict:
+    """Compare arm_a minus arm_b on their shared scored questions.
+
+    Exact McNemar on discordant pairs plus a paired bootstrap CI — the
+    shared primitive of the two pre-registered stats runners.
+    """
+    scored = ("answerable", "multi_hop")
+    by_arm = {
+        arm: {r["id"]: r for r in rows if r["arm"] == arm and r["slice"] in scored}
+        for arm in (arm_a, arm_b)
+    }
+    shared = sorted(set(by_arm[arm_a]) & set(by_arm[arm_b]))
+    a_yes = [by_arm[arm_a][q]["correct"] is True for q in shared]
+    b_yes = [by_arm[arm_b][q]["correct"] is True for q in shared]
+    out: dict = {"arms": [arm_a, arm_b], "n_shared": len(shared), "by_slice": {}}
+    if not shared:
+        out["note"] = "no shared scored questions; nothing to test"
+        return out
+    out["boot"] = paired_bootstrap_delta(a_yes, b_yes)
+    out["discordant"] = {
+        "a_only": sum(a and not b for a, b in zip(a_yes, b_yes)),
+        "b_only": sum(b and not a for a, b in zip(a_yes, b_yes)),
+    }
+    out["p_exact"] = mcnemar_exact(out["discordant"]["a_only"], out["discordant"]["b_only"])
+    for sl in scored:
+        ids = [q for q in shared if by_arm[arm_a][q]["slice"] == sl]
+        out["by_slice"][sl] = {
+            "n": len(ids),
+            "a_correct": sum(by_arm[arm_a][q]["correct"] is True for q in ids),
+            "b_correct": sum(by_arm[arm_b][q]["correct"] is True for q in ids),
+        }
+    return out
 
 
 def row_token_counts(row: dict) -> tuple[int, int, int, int]:
