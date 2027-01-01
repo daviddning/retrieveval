@@ -74,3 +74,10 @@ Built from doc-to-doc links / shared entities; same writing rules apply.
 
 - `eval/questions.jsonl` - 150 items: answerable 90, trap 30, multi-hop 30
 - sha256: `34f18e37f462a8115c24c8dcbafd4503c62efdffab8623f232fd6e7dd50da09f`
+
+## Frozen v2 (issues corpus)
+
+- `eval/questions_issues.jsonl` - 150 items: answerable 90, multi-hop 30, trap 30
+- sha256: `ae1c9e9fc473e3ecb2b50f5cee1d192ac4f04e6c2016e439eb1cb60432b38c5b`
+- built via `docs/eval_authoring_protocol.md` (generate -> validate -> audit -> re-answer -> freeze)
+- gate: `tests/test_issues_eval_gate.py`
