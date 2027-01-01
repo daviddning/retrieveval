@@ -1,23 +1,26 @@
 """Export per-question study rows to a tracked, recomputable artifact.
 
-Flattens every runs/judged_*.jsonl (v1 systems + long-context arms) into one
-row per (arm, question) in results/per_question_v1.jsonl, so the public repo
-can recompute every aggregate and significance test offline. Prints per-arm
-counts and the file's sha256.
+Flattens one study's runs/judged_*.jsonl into one row per (arm, question),
+so the public repo can recompute every aggregate and significance test
+offline. Prints per-arm counts and the file's sha256.
 
-Usage: uv run python scripts/export_per_question.py
+Usage: uv run python scripts/export_per_question.py [--corpus docs|issues]
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 
-from retrieveval.analysis import read_jsonl, row_token_counts
+from retrieveval.analysis import judged_files, read_jsonl, row_token_counts
 from retrieveval.paths import REPO_ROOT
 
 RUNS = REPO_ROOT / "runs"
-OUT = REPO_ROOT / "results" / "per_question_v1.jsonl"
+OUTS = {
+    "docs": REPO_ROOT / "results" / "per_question_v1.jsonl",
+    "issues": REPO_ROOT / "results" / "per_question_issues_v1.jsonl",
+}
 
 
 def to_row(arm: str, row: dict) -> dict:
@@ -53,8 +56,12 @@ def to_row(arm: str, row: dict) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--corpus", default="docs", choices=["docs", "issues"])
+    args = parser.parse_args()
+    out_path = OUTS[args.corpus]
     rows = []
-    for path in sorted(RUNS.glob("judged_*.jsonl")):
+    for path in judged_files(RUNS, args.corpus):
         arm = path.stem.removeprefix("judged_")
         arm_rows = read_jsonl(path)
         rows.extend(to_row(arm, r) for r in arm_rows)
@@ -63,13 +70,13 @@ def main() -> int:
         print(f"{arm:14s} rows={len(arm_rows):3d} scored={scored:3d} correct={correct:3d}")
 
     rows.sort(key=lambda r: (r["arm"], r["id"]))
-    OUT.write_text(
+    out_path.write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
         encoding="utf-8",
         newline="\n",
     )
-    digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
-    print(f"\nwrote {len(rows)} rows to {OUT}")
+    digest = hashlib.sha256(out_path.read_bytes()).hexdigest()
+    print(f"\nwrote {len(rows)} rows to {out_path}")
     print(f"sha256 {digest}")
     return 0
 

@@ -17,6 +17,19 @@ COMPLETION_USD_PER_MTOK = 0.60
 REFERENCE_USD_PER_MTOK_PROMPT = PROMPT_MISS_USD_PER_MTOK
 
 
+def judged_files(runs_dir, corpus: str = "docs") -> list:
+    """Judged run files for one study.
+
+    The issues experiment labels its runs "issues-*"; docs studies exclude
+    those so the pinned per-question export stays byte-identical once
+    corpus-2 runs exist on disk.
+    """
+    files = sorted(runs_dir.glob("judged_*.jsonl"))
+    if corpus == "issues":
+        return [p for p in files if p.stem.startswith("judged_issues-")]
+    return [p for p in files if not p.stem.startswith("judged_issues-")]
+
+
 def read_jsonl(path) -> list[dict]:
     """Parse a JSONL file into rows, skipping blank lines."""
     text = path.read_text(encoding="utf-8")
