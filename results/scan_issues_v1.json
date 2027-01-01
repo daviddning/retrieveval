@@ -1,0 +1,27 @@
+{
+ "n_answerable": 120,
+ "n_traps": 30,
+ "correct_rate": 0.325,
+ "answered_rate": 0.3333333333333333,
+ "false_confidence_rate": 0.0,
+ "prompt_tokens_per_q": 358380.62666666665,
+ "completion_tokens_per_q": 138.12,
+ "tokens_per_correct": 1378918.2564102565,
+ "prompt_cache_hit_tokens": 9590400,
+ "prompt_cache_miss_tokens": 44166694,
+ "reference_prompt_usd": 8.0635641,
+ "estimated_billed_usd_offpeak": 6.666206099999999,
+ "estimated_billed_usd_per_correct": 0.17092836153846153,
+ "n_judge_calls": 40,
+ "n_mechanical_verdicts": 110,
+ "by_gold_present": {
+  "present": {
+   "n": 120,
+   "correct": 39,
+   "refused": 80
+  }
+ },
+ "scan": {
+  "reduce_calls": 2
+ }
+}

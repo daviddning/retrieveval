@@ -1,0 +1,54 @@
+{
+ "eval_file": "eval/questions_issues.jsonl",
+ "eval_sha256": "ae1c9e9fc473e3ecb2b50f5cee1d192ac4f04e6c2016e439eb1cb60432b38c5b",
+ "answerer_model": "deepseek-flash",
+ "judge_model": "deepseek-flash",
+ "k_passages": 5,
+ "systems": {
+  "bm25": {
+   "n_answerable": 120,
+   "correct_rate": 0.8,
+   "faithful_rate": 0.9902912621359223,
+   "citation_ok_rate": 0.9902912621359223,
+   "refused_rate": 0.14166666666666666,
+   "n_traps": 30,
+   "false_confidence_rate": 0.0
+  },
+  "dense": {
+   "n_answerable": 120,
+   "correct_rate": 0.725,
+   "faithful_rate": 1.0,
+   "citation_ok_rate": 1.0,
+   "refused_rate": 0.21666666666666667,
+   "n_traps": 30,
+   "false_confidence_rate": 0.0
+  },
+  "hybrid": {
+   "n_answerable": 120,
+   "correct_rate": 0.8083333333333333,
+   "faithful_rate": 1.0,
+   "citation_ok_rate": 1.0,
+   "refused_rate": 0.15,
+   "n_traps": 30,
+   "false_confidence_rate": 0.0
+  },
+  "rerank": {
+   "n_answerable": 120,
+   "correct_rate": 0.7,
+   "faithful_rate": 1.0,
+   "citation_ok_rate": 1.0,
+   "refused_rate": 0.20833333333333334,
+   "n_traps": 30,
+   "false_confidence_rate": 0.0
+  },
+  "scan-1m": {
+   "n_answerable": 120,
+   "correct_rate": 0.325,
+   "faithful_rate": 1.0,
+   "citation_ok_rate": 1.0,
+   "refused_rate": 0.6666666666666666,
+   "n_traps": 30,
+   "false_confidence_rate": 0.0
+  }
+ }
+}

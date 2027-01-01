@@ -1,0 +1,85 @@
+{
+ "pre_registration": "docs/stats_plan_issues_v1.md",
+ "export_sha256": "dae5fe91a56f94f594bdb03a0d2b8259545c88e6dd1e10659046678c2f9d2272",
+ "seed": 88,
+ "n_boot": 10000,
+ "alpha": 0.05,
+ "hypotheses": {
+  "H3": {
+   "arms": [
+    "issues-hybrid",
+    "issues-dense"
+   ],
+   "n_shared": 120,
+   "by_slice": {
+    "answerable": {
+     "n": 90,
+     "a_correct": 85,
+     "b_correct": 83
+    },
+    "multi_hop": {
+     "n": 30,
+     "a_correct": 12,
+     "b_correct": 4
+    }
+   },
+   "boot": {
+    "n": 120,
+    "acc_a": 0.8083333333333333,
+    "acc_b": 0.725,
+    "delta": 0.08333333333333337,
+    "ci_low": 0.025000000000000022,
+    "ci_high": 0.1499999999999999,
+    "alpha": 0.05,
+    "n_boot": 10000,
+    "seed": 88
+   },
+   "discordant": {
+    "a_only": 12,
+    "b_only": 2
+   },
+   "p_exact": 0.012939453125,
+   "p_holm": 0.012939453125,
+   "ci_excludes_zero": true,
+   "supported": true
+  },
+  "H4": {
+   "arms": [
+    "issues-hybrid",
+    "issues-scan-1m"
+   ],
+   "n_shared": 120,
+   "by_slice": {
+    "answerable": {
+     "n": 90,
+     "a_correct": 85,
+     "b_correct": 37
+    },
+    "multi_hop": {
+     "n": 30,
+     "a_correct": 12,
+     "b_correct": 2
+    }
+   },
+   "boot": {
+    "n": 120,
+    "acc_a": 0.8083333333333333,
+    "acc_b": 0.325,
+    "delta": 0.48333333333333334,
+    "ci_low": 0.39166666666666666,
+    "ci_high": 0.575,
+    "alpha": 0.05,
+    "n_boot": 10000,
+    "seed": 88
+   },
+   "discordant": {
+    "a_only": 59,
+    "b_only": 1
+   },
+   "p_exact": 1.0581813203458523e-16,
+   "p_holm": 2.1163626406917047e-16,
+   "ci_excludes_zero": true,
+   "supported": true
+  }
+ }
+}

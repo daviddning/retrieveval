@@ -1,0 +1,100 @@
+{
+ "docs": {
+  "dense": {
+   "recall@5": 0.756,
+   "correct_rate": 0.825,
+   "false_confidence_rate": 0.06666666666666667
+  },
+  "bm25": {
+   "recall@5": 0.867,
+   "correct_rate": 0.9083333333333333,
+   "false_confidence_rate": 0.0
+  },
+  "hybrid": {
+   "recall@5": 0.878,
+   "correct_rate": 0.95,
+   "false_confidence_rate": 0.06666666666666667
+  },
+  "rerank": {
+   "recall@5": 0.856,
+   "correct_rate": 0.8916666666666667,
+   "false_confidence_rate": 0.03333333333333333
+  },
+  "scan-1m": {
+   "n_answerable": 120,
+   "n_traps": 30,
+   "correct_rate": 0.925,
+   "answered_rate": 0.9333333333333333,
+   "false_confidence_rate": 0.0,
+   "prompt_tokens_per_q": 206684.86,
+   "completion_tokens_per_q": 119.94,
+   "tokens_per_correct": 279465.9459459459,
+   "prompt_cache_hit_tokens": 17323520,
+   "prompt_cache_miss_tokens": 13679209,
+   "reference_prompt_usd": 4.650409349999999,
+   "estimated_billed_usd_offpeak": 2.1146465099999996,
+   "estimated_billed_usd_per_correct": 0.019050869459459455,
+   "n_judge_calls": 112,
+   "n_mechanical_verdicts": 38,
+   "by_gold_present": {
+    "present": {
+     "n": 120,
+     "correct": 111,
+     "refused": 8
+    }
+   },
+   "scan": {
+    "reduce_calls": 27
+   }
+  }
+ },
+ "issues": {
+  "bm25": {
+   "recall@5": 0.9222222222222223,
+   "correct_rate": 0.8,
+   "false_confidence_rate": 0.0
+  },
+  "dense": {
+   "recall@5": 0.9333333333333333,
+   "correct_rate": 0.725,
+   "false_confidence_rate": 0.0
+  },
+  "hybrid": {
+   "recall@5": 0.9555555555555556,
+   "correct_rate": 0.8083333333333333,
+   "false_confidence_rate": 0.0
+  },
+  "rerank": {
+   "recall@5": 0.9333333333333333,
+   "correct_rate": 0.7,
+   "false_confidence_rate": 0.0
+  },
+  "scan-1m": {
+   "n_answerable": 120,
+   "n_traps": 30,
+   "correct_rate": 0.325,
+   "answered_rate": 0.3333333333333333,
+   "false_confidence_rate": 0.0,
+   "prompt_tokens_per_q": 358380.62666666665,
+   "completion_tokens_per_q": 138.12,
+   "tokens_per_correct": 1378918.2564102565,
+   "prompt_cache_hit_tokens": 9590400,
+   "prompt_cache_miss_tokens": 44166694,
+   "reference_prompt_usd": 8.0635641,
+   "estimated_billed_usd_offpeak": 6.666206099999999,
+   "estimated_billed_usd_per_correct": 0.17092836153846153,
+   "n_judge_calls": 40,
+   "n_mechanical_verdicts": 110,
+   "by_gold_present": {
+    "present": {
+     "n": 120,
+     "correct": 39,
+     "refused": 80
+    }
+   },
+   "scan": {
+    "reduce_calls": 2
+   }
+  }
+ }
+}
