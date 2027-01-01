@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 from retrieveval.corpus import corpus_paths, load_chunks
 from retrieveval.llm import chat
@@ -47,8 +48,19 @@ def main() -> int:
     scored = [q for q in questions if q.get("slice") in ("answerable", "multi_hop")]
 
     rows = []
-    mismatches = []
+    done = set()
+    if Path(OUT).exists():
+        for line in Path(OUT).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                rows.append(row)
+                done.add(row["id"])
+    mismatches = [r["id"] for r in rows if r.get("match") is not True]
+    if done:
+        print(f"resuming: {len(done)} already checked")
     for i, q in enumerate(scored, 1):
+        if q["id"] in done:
+            continue
         passages = "\n\n".join(
             f"Passage [{cid}]\n{chunks[cid]['text'].strip()}" for cid in q["relevant_chunk_ids"]
         )
@@ -81,15 +93,14 @@ def main() -> int:
             "reason": verdict["reason"],
         }
         rows.append(row)
+        with open(OUT, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         if verdict["match"] is not True:
             mismatches.append(q["id"])
             print(f"{q['id']} MISMATCH: {verdict['reason']}")
         if i % 20 == 0:
             print(f"  {i}/{len(scored)} checked", flush=True)
 
-    with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
-        for row in rows:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     summary = {
         "n": len(scored),
         "matches": len(scored) - len(mismatches),
