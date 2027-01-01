@@ -37,6 +37,11 @@ RANDOM_BUDGETS = {
 }
 ORACLE_BUDGETS = {"oracle-5k": 5_000, "oracle-1m": 1_000_000}
 SCAN_PART_BUDGET = 950_000
+# Issues text tokenizes denser than docs prose: one 950K-estimated issues part
+# measured 1,150,217 real prompt tokens (~1.21x the chars/4 estimate) and
+# tripped the 1,048,576 window. 750K estimated keeps even log-heavy parts
+# under the window with wide headroom (12 parts for the ~8.7M-token corpus).
+ISSUES_SCAN_PART_BUDGET = 750_000
 SCAN_BATCH_SIZE = 30
 LONGCTX_NAMES = (*RANDOM_BUDGETS, *ORACLE_BUDGETS, "scan-1m")
 ORACLE_POSITIONS = ("start", "middle", "end")
@@ -80,7 +85,8 @@ def _sample_per_slice(questions: list[dict], n: int) -> list[dict]:
 
 def _scan_rows(args: argparse.Namespace, label: str, chunks, by_id, questions) -> list[dict]:
     seed = arm_seed("scan-1m")
-    parts = corpus_parts(chunks, SCAN_PART_BUDGET)
+    budget = ISSUES_SCAN_PART_BUDGET if args.corpus == "issues" else SCAN_PART_BUDGET
+    parts = corpus_parts(chunks, budget)
     part_tokens = [chunks_tokens(p) for p in parts]
     print(f"arm scan-1m: seed {seed}, {len(questions)} questions")
     print(f"  {len(parts)} parts, tokens: {part_tokens}, batch size {SCAN_BATCH_SIZE}")
