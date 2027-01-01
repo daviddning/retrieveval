@@ -793,3 +793,55 @@ reassemble. The scan's other 2 answerable refusals were on the standard
 answerable slice. Artifacts: results/longcontext_v1.json (8 arms), this log,
 README headline. Scratch rows in runs/ (gitignored); the analysis layer
 recomputes everything from them.
+
+## Corpus-2 (issues) experiment — 2027-01-01
+
+Second corpus: 11,044 kubernetes/kubernetes issue threads -> 12,866 chunks,
+~8.7M chars/4-estimated tokens (~2.6x the docs corpus); 150 audited,
+re-answer-verified (120/120) questions frozen (eval/questions_issues.jsonl,
+sha ae1c9e9f...). Ran scripts/launch_corpus2.py: retrieval benchmark, 4
+systems answer+judge, whole-corpus scan, summaries, interaction table.
+
+Logged spend $7.35 (scan-1m $6.67 at an 18% prompt-cache hit rate; 4
+retrieval arms + judges $0.68) — above the $4-5 estimate: the issues corpus
+is bigger than planned and cached prefixes helped less than on docs.
+
+| corpus | system | recall@5 | correct | false-conf | tokens/correct |
+|---|---|---:|---:|---:|---:|
+| issues | dense | 0.933 | 0.725 | 0.000 | - |
+| issues | bm25 | 0.922 | 0.800 | 0.000 | - |
+| issues | hybrid | 0.956 | 0.808 | 0.000 | - |
+| issues | rerank | 0.933 | 0.700 | 0.000 | - |
+| issues | scan-1m | - | 0.325 | 0.000 | 1,378,918 |
+
+Pre-registered tests (docs/stats_plan_issues_v1.md; results/stats_issues_v1.json):
+- H3 issues-hybrid vs issues-dense: delta +0.083, CI [+0.025, +0.150],
+  p_exact 0.0129, p_holm 0.0129 -> SUPPORTED.
+- H4 issues-hybrid vs issues-scan-1m: delta +0.483, CI [+0.392, +0.575],
+  p_exact ~0 -> SUPPORTED.
+
+Reading: the issues corpus was easier to recall from (BM25 recall@5 0.922 vs
+0.867 on docs) but harder to answer from (best 0.808 vs 0.950), with far
+more honest refusals (14-22% on the retrieval arms). The whole-corpus scan
+collapsed on issue threads: 39/120 correct, 80/120 refused after the map
+phase (only 2 of 120 questions had more than one per-part finding to
+reconcile) at 1.38M tokens per correct answer (docs: 279K). Zero false
+confidence on traps in all five arms.
+
+Caveats: the issues corpus is ~2.6x the docs corpus (pre-admitted before the
+run), so the scan arm used 12 parts vs 4 on docs — part count is a confound
+for the scan drop. The retrieval arms' prompts are scale-independent (top-5
+passages either way). H4's direction was pre-registered; the reading is
+about this corpus as built.
+
+Incident during the run: the first scan attempt failed with HTTP 400 — a
+950K-estimated part (chars/4) measured 1,150,217 real prompt tokens on
+issue text (~1.21x the estimate), tripping the 1,048,576 window. Fixed with
+a per-corpus part budget (ISSUES_SCAN_PART_BUDGET = 750_000, 12 parts);
+stages 1-2 were already on disk so the relaunch resumed at the scan.
+
+Artifacts: results/benchmark_issues_v1.json, results/generation_issues_v1.json,
+results/scan_issues_v1.json, results/interaction_v1.json,
+results/per_question_issues_v1.jsonl (750 rows),
+results/stats_issues_v1.json; gates tests/test_stats_issues_gate.py +
+tests/test_issues_eval_gate.py.

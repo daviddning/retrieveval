@@ -93,9 +93,13 @@ CI gate that fails when quality drops.
 
 Milestone 1: retrieval + generation measured on the frozen set; CI gate in place.
 Milestone 2: long-context baseline + cost-accuracy frontier — done (see the v2 table above).
-Milestone 3 (in progress): second corpus — k8s issue threads fetched and chunked
-(12.9K chunks, ~8.7M tokens: ~2.6x the docs corpus, chunk granularity matched);
-150 questions audited, re-answer-verified (120/120) and frozen
-(eval/questions_issues.jsonl, sha ae1c9e9f…; docs/eval_authoring_protocol.md);
-experiment launcher ready (scripts/launch_corpus2.py) — not yet run.
+Milestone 3: second corpus (k8s issue threads, 12.9K chunks, ~8.7M tokens) — done.
+Frozen questions: eval/questions_issues.jsonl (sha ae1c9e9f…); results:
+results/{benchmark,generation,scan}_issues_v1.json + the corpus × system
+interaction table (results/interaction_v1.json) + pre-registered tests
+(results/stats_issues_v1.json; docs/stats_plan_issues_v1.md).
+Headline: retrieval holds up on messy issue threads (hybrid 0.808 correct;
+H3 hybrid > dense +8.3 pts, supported) while whole-corpus scan collapses
+(0.325 correct, 67% refusals; H4 hybrid > scan +48.3 pts, supported);
+zero false confidence on traps in every arm.
 Not yet: agentic retrieval, MCP endpoint.
