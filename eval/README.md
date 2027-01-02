@@ -81,3 +81,11 @@ Built from doc-to-doc links / shared entities; same writing rules apply.
 - sha256: `ae1c9e9fc473e3ecb2b50f5cee1d192ac4f04e6c2016e439eb1cb60432b38c5b`
 - built via `docs/eval_authoring_protocol.md` (generate -> validate -> audit -> re-answer -> freeze)
 - gate: `tests/test_issues_eval_gate.py`
+
+## Frozen v3 (multi-hop 60, docs corpus)
+
+- `eval/questions_multihop60.jsonl` - 60 multi-hop items: the 30 frozen v1 rows (q121-q150, verbatim) + 30 new rows (q151-q180) from the seeded pair sample (`eval/multihop2_sample.json`, seed 20270102)
+- sha256: `b22c8b4b9f9ced9ee9431bc0529ef11173fe0e8ba65e350d9c731ef4d99978de`
+- every row carries `subclaims`: two reference sub-facts, each with its gold chunk id
+- new rows validated (`scripts/validate_multihop2.py`), blind-verified 30/30 (3 verifier agents), blind re-answer pass (`eval/reanswer_check_multihop2.jsonl`) 58/60 with 2 adjudicated gold-valid exceptions (q143 frozen v1 inference hop; q175 blind answer incomplete - both chunk-supported)
+- gate: `tests/test_multihop60_gate.py`
