@@ -110,4 +110,27 @@ Tool-loop (model-driven retrieve, caps 6 calls / 25K tokens) 0.900 vs oneshot 0.
 (tool-loop) vs 6,175 (oneshot) vs 5,750 (decompose). Traps: 1/30 false confidence
 (the loop bluffed once, q115); one malformed citation id (truncated prefix of a
 retrieved chunk - not a fabricated source). Results: results/agentic_v1.json.
-Not yet: MCP endpoint.
+Not yet: MCP server + agent-side ablation (in progress — see the section below).
+
+## MCP server
+
+The Phase C retrieve tool is exposed as an MCP server over streamable HTTP:
+
+    uv run python -m retrieveval.mcp.server --port 8765     # needs the docs corpus built (Run it)
+
+- Tools: `search_docs(query, k<=5)` (hybrid retrieval over the pinned docs
+  corpus) and `get_chunk(chunk_id)`. Deliberately no `answer()` tool: a model
+  call per external tool call would spend the API budget of whoever runs the
+  server.
+- Auth: static bearer keys (`RETRIEVEVAL_MCP_KEYS="tok1,tok2=alice"`);
+  per-key token-bucket rate limit (default 30 burst, 1/s refill); an empty
+  bucket returns a 429-shaped tool error with retry-after. Full OAuth 2.1 is
+  explicitly out of scope.
+- Telemetry: one OTel GenAI-semantic-convention-shaped JSON span per tool
+  call (`gen_ai.*` attributes plus a custom `gen_ai.cost.usd` = 0.0, a field
+  the convention still lacks); `RETRIEVEVAL_MCP_LOG=spans.jsonl` to persist.
+- Deploy: `deploy/Dockerfile` + `deploy/fly.toml` (fetch + chunk + dense
+  index built at image build time; serves on :8765; set
+  `RETRIEVEVAL_MCP_KEYS` as a secret). Not yet deployed to a public URL
+  (needs a hosting account) — the HTTP transport itself is exercised by
+  `tests/test_mcp_server.py` and the ablation smoke.
