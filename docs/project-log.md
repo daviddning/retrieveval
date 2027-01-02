@@ -887,3 +887,34 @@ Artifacts: results/agentic_v1.json, results/per_question_agentic_v1.jsonl
 (210 rows, sha 731ace36..., gate tests/test_agentic_gate.py),
 docs/agentic_protocol_v1.md; runs/agentic_*.jsonl local trajectories
 (gitignored).
+
+## Phase D (MCP server + agent-side ablation) — 2027-01-02
+
+MCP server (src/retrieveval/mcp/, fastmcp): search_docs(query, k<=5) hybrid +
+get_chunk(chunk_id); no answer() tool (API budget). Bearer keys
+(RETRIEVEVAL_MCP_KEYS) via a TokenVerifier subclass, per-key token bucket
+(429-shaped ToolError + retry-after), OTel GenAI-semconv JSON spans with a
+custom gen_ai.cost.usd; full OAuth 2.1 out of scope. deploy/Dockerfile +
+deploy/fly.toml (corpus + dense index built at image build). Not deployed to
+a public URL (needs a hosting account); the HTTP transport is exercised by
+the test suite (401 without bearer) and the ablation smoke.
+
+Ablation (docs/mcp_ablation_protocol_v1.md, pre-registered; seed-88 sample of
+60 scored v1 questions: 45 answerable + 15 multi-hop):
+
+| arm | correct | refused | tool calls/ep | tokens/correct |
+|---|---:|---:|---:|---:|
+| no-tool (plain deepseek-flash) | 32/60 = 0.533 | 0.317 | 0 | 167 |
+| mcp-tool (search_docs via the MCP server) | 59/60 = 0.983 | 0.000 | 1.87 | 8,320 |
+
+- H7 mcp-tool vs no-tool: delta +0.450, CI [+0.317, +0.583], p_exact 1.1e-7
+  (discordant 28-1) -> SUPPORTED. By slice: answerable 45/45 vs 27/45;
+  multi-hop 14/15 vs 5/15.
+- Zero hallucinated citations, zero refusals, one miss (q129).
+- HTTP smoke: 10/10 questions answered over streamable HTTP with bearer auth
+  (19 tool calls) - the deployed path works end to end.
+- Spend $0.13 (ceiling $0.60).
+
+Artifacts: results/agent_ablation_v1.json,
+results/per_question_ablation_v1.jsonl (120 rows, sha 4e6afb9e..., gate
+tests/test_ablation_gate.py).

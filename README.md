@@ -49,17 +49,20 @@ CI gate that fails when quality drops.
 ## Layout
 
     src/retrieveval/
-      ingest/       fetch.py (pinned snapshot) · chunk.py (section-aware chunks)
+      ingest/       fetch.py · chunk.py · issues_fetch.py · issues_chunk.py
       retrieval/    bm25 · dense (bge-small-en-v1.5 + FAISS) · hybrid (RRF) · rerank (cross-encoder)
       evaluation/   metrics (recall@k, MRR, nDCG@k) + benchmark CLI
       generation/   answerer · judge · CLI (incl. long-context arms: random / oracle / scan)
+      agentic/      tool-use loop (capped retrieve tool) · static decompose · subclaim verify · metrics
+      mcp/          FastMCP server: search_docs · get_chunk · bearer keys · rate limit · GenAI spans
       longcontext.py  seeded piles, oracle placement, corpus partitioning, gold diagnostics
-      analysis.py  per-arm aggregation: correctness, honesty, token economics, decomposition
-      llm.py        OpenAI-compatible chat client (DeepSeek via urllib, no SDK)
-    eval/           questions.jsonl · baselines/v1.json · README.md (protocol) · judge_validation*
-    scripts/        launch_day1.py · launch_day2.py · validate_judge.py · analyze_longcontext.py
-    tests/          CI gate: frozen eval hash · BM25 recall@5 · false-confidence (needs DEEPSEEK_API_KEY)
-    results/        benchmark_v1.json · generation_v1.json · longcontext_v1.json
+      analysis.py  per-arm aggregation: correctness, honesty, token economics, paired-arms tests
+      llm.py        OpenAI-compatible chat client (DeepSeek via urllib, no SDK; tools via chat_turn)
+    eval/           frozen sets (questions.jsonl · questions_issues.jsonl · questions_multihop60.jsonl) · protocols · audit logs
+    scripts/        launchers (day1/2 · corpus2 · agentic · ablation) · validators · stats runners
+    tests/          offline gate suite + CI live groundedness gate
+    deploy/         Dockerfile + fly.toml for the MCP server
+    results/        benchmark/generation/longcontext/agentic/ablation/stats json + per-question exports
 
 ## Run it
 
@@ -87,6 +90,11 @@ CI gate that fails when quality drops.
     uv run python scripts/validate_questions.py eval/questions_issues.jsonl --corpus issues
     uv run python scripts/launch_corpus2.py             # the corpus-2 experiment
 
+    # agentic study, MCP server, agent-side ablation
+    uv run python scripts/launch_agentic.py             # Phase C experiment
+    uv run python -m retrieveval.mcp.server --port 8765 # MCP server (streamable HTTP)
+    uv run python scripts/launch_agent_ablation.py      # Phase D ablation
+
     uv run pytest -q
 
 ## Status
@@ -110,7 +118,13 @@ Tool-loop (model-driven retrieve, caps 6 calls / 25K tokens) 0.900 vs oneshot 0.
 (tool-loop) vs 6,175 (oneshot) vs 5,750 (decompose). Traps: 1/30 false confidence
 (the loop bluffed once, q115); one malformed citation id (truncated prefix of a
 retrieved chunk - not a fabricated source). Results: results/agentic_v1.json.
-Not yet: MCP server + agent-side ablation (in progress — see the section below).
+Milestone 5: MCP server + agent-side ablation (docs/mcp_ablation_protocol_v1.md) — done.
+Generic agent with the MCP search tool 59/60 = 0.983 vs the same agent with no
+tools 32/60 = 0.533 (H7 +45.0 pts, CI [+31.7,+58.3], p_exact 1.1e-7, supported;
+answerable 45/45 vs 27/45, multi-hop 14/15 vs 5/15). Zero fabricated citations,
+1.9 tool calls/episode, +8.3K tokens/correct; HTTP smoke 10/10 through the
+streamable-HTTP transport with bearer auth. Results: results/agent_ablation_v1.json.
+Not yet: public deployment (needs a hosting account).
 
 ## MCP server
 
