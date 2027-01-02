@@ -44,7 +44,9 @@ def entity_tokens(text: str) -> set[str]:
 def main() -> int:
     v1 = [
         json.loads(line)
-        for line in (REPO_ROOT / "eval" / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in (REPO_ROOT / "eval" / "questions.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.strip()
     ]
     gold_ids = {cid for r in v1 for cid in (r.get("relevant_chunk_ids") or [])}
