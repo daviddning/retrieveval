@@ -102,4 +102,12 @@ Headline: retrieval holds up on messy issue threads (hybrid 0.808 correct;
 H3 hybrid > dense +8.3 pts, supported) while whole-corpus scan collapses
 (0.325 correct, 67% refusals; H4 hybrid > scan +48.3 pts, supported);
 zero false confidence on traps in every arm.
-Not yet: agentic retrieval, MCP endpoint.
+Milestone 4: agentic retrieval study (docs multi-hop, frozen eval/questions_multihop60.jsonl,
+sha b22c8b4b…; protocol docs/agentic_protocol_v1.md) — done.
+Tool-loop (model-driven retrieve, caps 6 calls / 25K tokens) 0.900 vs oneshot 0.667
+(H5 +23.3 pts, CI [+11.7,+35.0], p_holm 0.0010, supported); vs static decompose 0.867
+(H6 +3.3 pts, CI [-5.0,+13.3], p_holm 0.73, not supported). Tokens/correct: 9,969
+(tool-loop) vs 6,175 (oneshot) vs 5,750 (decompose). Traps: 1/30 false confidence
+(the loop bluffed once, q115); one malformed citation id (truncated prefix of a
+retrieved chunk - not a fabricated source). Results: results/agentic_v1.json.
+Not yet: MCP endpoint.

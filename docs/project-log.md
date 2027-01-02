@@ -845,3 +845,45 @@ results/scan_issues_v1.json, results/interaction_v1.json,
 results/per_question_issues_v1.jsonl (750 rows),
 results/stats_issues_v1.json; gates tests/test_stats_issues_gate.py +
 tests/test_issues_eval_gate.py.
+
+## Phase C (agentic retrieval) experiment — 2027-01-01
+
+Frozen set: eval/questions_multihop60.jsonl (sha b22c8b4b...) — the 30 frozen
+v1 multi-hop rows (q121-q150, verbatim) + 30 new multi-hop rows (q151-q180)
+drafted from a seeded chunk-pair sample (seed 20270102), each row carrying two
+reference subclaims. New rows: deterministic validation clean, blind-verified
+30/30, blind re-answer pass 58/60 (2 adjudicated gold-valid exceptions: q143
+frozen v1 inference hop; q175 blind answer incomplete). Pre-registered
+protocol: docs/agentic_protocol_v1.md (caps 6 tool calls / 25K prompt tokens
+per episode, $1.50 ceiling, H5/H6, seed 88).
+
+Arms on the 60 multi-hop questions (deepseek-flash answerer + judge; hybrid
+retriever as the search tool; oneshot reuses v1 judged rows for q121-q150):
+
+| arm | correct | refused | tokens/correct | tool calls/ep | subclaim coverage |
+|---|---:|---:|---:|---:|---:|
+| oneshot (hybrid top-5) | 40/60 = 0.667 | 0.200 | 6,175 | 1.0 | 0.725 |
+| decompose (static 2-3 subqueries) | 52/60 = 0.867 | 0.083 | 5,750 | 2.6 | 0.833 |
+| tool-loop (model-driven, capped) | 54/60 = 0.900 | 0.000 | 9,969 | 2.05 | 0.842 |
+| tool-loop on 30 traps | 29/30 refused | - | - | - | - |
+
+- H5 tool-loop vs oneshot: delta +0.233, CI [+0.117, +0.350], p_exact 0.00052,
+  p_holm 0.0010 (discordant 15-1) -> SUPPORTED.
+- H6 tool-loop vs decompose: delta +0.033, CI [-0.050, +0.133], p_exact 0.727,
+  p_holm 0.727 (discordant 5-3) -> NOT supported: the model-driven loop does
+  not beat a cheap static 2-3-subquery split on this set.
+- The loop costs ~1.6x oneshot tokens per correct answer; decompose is the
+  cheapest (~0.93x oneshot).
+- Blemishes reported as-is: 1/30 trap false confidence (q115 - the loop
+  answered an unanswerable Service-endpoint question instead of refusing;
+  all v1/v2 arms were 0/30); 1/60 malformed citation id (q134 cited
+  `using-api/api-concepts#15` without the `reference/` prefix - a formatting
+  slip on a chunk it had retrieved, not a fabricated source; zero fabricated
+  sources). 63 refined queries across 60 episodes; every episode stayed under
+  the caps.
+- Spend $0.55 (ceiling $1.50).
+
+Artifacts: results/agentic_v1.json, results/per_question_agentic_v1.jsonl
+(210 rows, sha 731ace36..., gate tests/test_agentic_gate.py),
+docs/agentic_protocol_v1.md; runs/agentic_*.jsonl local trajectories
+(gitignored).
