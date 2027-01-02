@@ -1,0 +1,9 @@
+app = "retrieveval-mcp"
+primary_region = "sea"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8765
+  force_https = true
