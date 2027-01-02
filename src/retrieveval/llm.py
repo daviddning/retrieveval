@@ -56,7 +56,7 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
         return 5.0
 
 
-def chat(
+def chat_turn(
     messages: list[dict],
     *,
     model: str = DEFAULT_MODEL,
@@ -65,15 +65,18 @@ def chat(
     max_tokens: int = 2500,
     json_mode: bool = False,
     thinking: bool = False,
+    tools: list[dict] | None = None,
     attempts: int = 3,
     max_rate_limit_retries: int = MAX_RATE_LIMIT_RETRIES,
     usage_out: dict | None = None,
     timeout: float = 600.0,
-) -> str:
-    """Return the assistant message content for a chat completion.
+) -> dict:
+    """Return the full assistant message: {"content": str, "tool_calls": list | None}.
 
-    If usage_out is given, it is filled with the response's usage block plus
-    the served model and provider (for cost accounting and reproducibility).
+    Same retry/usage contract as chat(); `tools` enables OpenAI-style function
+    calling (supported by deepseek-flash). If usage_out is given, it is filled
+    with the response's usage block plus the served model and provider (for
+    cost accounting and reproducibility).
     timeout is the socket timeout: million-token prefills can take minutes
     before the first response byte, so the default is generous.
     """
@@ -91,6 +94,8 @@ def chat(
         payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
+    if tools:
+        payload["tools"] = tools
 
     key = _setting(key_var)
     if not key:
@@ -118,7 +123,11 @@ def chat(
                         "provider": provider,
                     }
                 )
-            return data["choices"][0]["message"]["content"] or ""
+            message = data["choices"][0]["message"]
+            return {
+                "content": message.get("content") or "",
+                "tool_calls": message.get("tool_calls") or None,
+            }
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"HTTP {exc.code}: {body}")
@@ -143,3 +152,33 @@ def chat(
     raise RuntimeError(
         f"chat failed after {attempts} attempts ({rate_limited} rate-limit retries): {last_err}"
     )
+
+
+def chat(
+    messages: list[dict],
+    *,
+    model: str = DEFAULT_MODEL,
+    provider: str = "deepseek",
+    temperature: float = 0.0,
+    max_tokens: int = 2500,
+    json_mode: bool = False,
+    thinking: bool = False,
+    attempts: int = 3,
+    max_rate_limit_retries: int = MAX_RATE_LIMIT_RETRIES,
+    usage_out: dict | None = None,
+    timeout: float = 600.0,
+) -> str:
+    """Return the assistant message content for a chat completion (see chat_turn)."""
+    return chat_turn(
+        messages,
+        model=model,
+        provider=provider,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        json_mode=json_mode,
+        thinking=thinking,
+        attempts=attempts,
+        max_rate_limit_retries=max_rate_limit_retries,
+        usage_out=usage_out,
+        timeout=timeout,
+    )["content"]
