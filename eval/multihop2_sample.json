@@ -1,0 +1,261 @@
+{
+ "seed": 20270102,
+ "population": 3219,
+ "excluded_v1_docs": 136,
+ "pairs": [
+  {
+   "a": "tasks/administer-cluster/namespaces#2",
+   "b": "tasks/network/customize-hosts-file-for-pods#0",
+   "shared_entity": "--image",
+   "a_title": "Share a Cluster with Namespaces",
+   "b_title": "Adding entries to Pod /etc/hosts with HostAliases"
+  },
+  {
+   "a": "concepts/windows/user-guide#2",
+   "b": "reference/config-api/kubeadm-config.v1beta3#2",
+   "shared_entity": "NoSchedule",
+   "a_title": "Guide for Running Windows Containers in Kubernetes",
+   "b_title": "kubeadm Configuration (v1beta3)"
+  },
+  {
+   "a": "reference/config-api/kubelet-credentialprovider.v1#1",
+   "b": "tasks/administer-cluster/kubelet-credential-provider#1",
+   "shared_entity": "CredentialProviderResponse",
+   "a_title": "Kubelet CredentialProvider (v1)",
+   "b_title": "Configure a kubelet image credential provider"
+  },
+  {
+   "a": "tasks/access-application-cluster/port-forward-access-application-cluster#0",
+   "b": "tutorials/stateless-application/guestbook#1",
+   "shared_entity": "ClusterIP",
+   "a_title": "Use Port Forwarding to Access Applications in a Cluster",
+   "b_title": "Example: Deploying PHP Guestbook application with Redis"
+  },
+  {
+   "a": "concepts/resource-management/dynamic-resource-allocation/device-taints#0",
+   "b": "concepts/resource-management/dynamic-resource-allocation/dra-api#4",
+   "shared_entity": "ResourceSlices",
+   "a_title": "Device Taints and Tolerations",
+   "b_title": "DRA API Objects"
+  },
+  {
+   "a": "tasks/network/validate-dual-stack#2",
+   "b": "tutorials/services/connect-applications-service#1",
+   "shared_entity": "CLUSTER-IP",
+   "a_title": "Validate IPv4/IPv6 dual-stack",
+   "b_title": "Connecting Applications with Services"
+  },
+  {
+   "a": "concepts/policy/resource-quotas#5",
+   "b": "reference/kubernetes-api/definitions/field-selector-requirement-v1-meta#0",
+   "shared_entity": "DoesNotExist",
+   "a_title": "Resource Quotas",
+   "b_title": "FieldSelectorRequirement"
+  },
+  {
+   "a": "tasks/extend-kubectl/configure-kuberc#0",
+   "b": "tutorials/kubernetes-basics/explore/explore-intro#0",
+   "shared_entity": "PowerShell",
+   "a_title": "Configure kubectl with a kuberc file",
+   "b_title": "Viewing Pods and Nodes"
+  },
+  {
+   "a": "reference/kubectl/generated/kubectl_expose#0",
+   "b": "tasks/debug/debug-cluster/local-debugging#0",
+   "shared_entity": "--port",
+   "a_title": "kubectl expose",
+   "b_title": "Developing and debugging services locally using telepresence"
+  },
+  {
+   "a": "reference/command-line-tools-reference/feature-gates/DefaultHostNetworkHostPortsInPodTemplates#0",
+   "b": "reference/kubernetes-api/core/pod-template-v1#18",
+   "shared_entity": "PodTemplate",
+   "a_title": "DefaultHostNetworkHostPortsInPodTemplates",
+   "b_title": "PodTemplate"
+  },
+  {
+   "a": "concepts/resource-management/dynamic-resource-allocation/capacity-sharing#4",
+   "b": "reference/kubernetes-api/resource/resource-pool-status-request-v1alpha3#2",
+   "shared_entity": "ResourceSlices",
+   "a_title": "Device Capacity Sharing and Partitioning",
+   "b_title": "ResourcePoolStatusRequest"
+  },
+  {
+   "a": "reference/kubectl/generated/kubectl_get#1",
+   "b": "reference/kubectl/generated/kubectl_set/kubectl_set_image#0",
+   "shared_entity": "--selector",
+   "a_title": "kubectl get",
+   "b_title": "kubectl set image"
+  },
+  {
+   "a": "concepts/containers/images#5",
+   "b": "reference/kubernetes-api/core/pod-v1#26",
+   "shared_entity": "IfNotPresent",
+   "a_title": "Images",
+   "b_title": "Pod"
+  },
+  {
+   "a": "concepts/security/multi-tenancy#4",
+   "b": "reference/kubernetes-api/networking/network-policy-v1#16",
+   "shared_entity": "NetworkPolicy",
+   "a_title": "Multi-tenancy",
+   "b_title": "NetworkPolicy"
+  },
+  {
+   "a": "tasks/network/extend-service-ip-ranges#2",
+   "b": "tutorials/cluster-management/admission-policies#0",
+   "shared_entity": "ValidatingAdmissionPolicyBinding",
+   "a_title": "Extend Service IP Ranges",
+   "b_title": "Explore Validating and Mutating Admission Policies"
+  },
+  {
+   "a": "concepts/policy#0",
+   "b": "reference/access-authn-authz/admission-controllers#10",
+   "shared_entity": "--enable-admission-plugins",
+   "a_title": "Policies",
+   "b_title": "Admission Control in Kubernetes"
+  },
+  {
+   "a": "reference/kubernetes-api/definitions/policy-rule-v1-rbac#0",
+   "b": "tutorials/cluster-management/admission-policies#2",
+   "shared_entity": "apiGroups",
+   "a_title": "PolicyRule",
+   "b_title": "Explore Validating and Mutating Admission Policies"
+  },
+  {
+   "a": "reference/kubernetes-api/rbac/cluster-role-binding-v1#15",
+   "b": "reference/kubernetes-api/rbac/cluster-role-v1#0",
+   "shared_entity": "ClusterRoleBinding",
+   "a_title": "ClusterRoleBinding",
+   "b_title": "ClusterRole"
+  },
+  {
+   "a": "concepts/workloads/pods/pod-condition#0",
+   "b": "tasks/job/pod-failure-policy#2",
+   "shared_entity": "lastTransitionTime",
+   "a_title": "Pod Conditions",
+   "b_title": "Handling retriable and non-retriable pod failures with Pod failure policy"
+  },
+  {
+   "a": "reference/kubectl/generated/kubectl_rollout/kubectl_rollout_restart#0",
+   "b": "tasks/administer-cluster/cluster-shutdown-and-restart#0",
+   "shared_entity": "--selector",
+   "a_title": "kubectl rollout restart",
+   "b_title": "Shutting Down and Restarting Clusters"
+  },
+  {
+   "a": "reference/kubectl/generated/kubectl_set/kubectl_set_serviceaccount#0",
+   "b": "tasks/manage-kubernetes-objects/imperative-command#1",
+   "shared_entity": "--local",
+   "a_title": "kubectl set serviceaccount",
+   "b_title": "Managing Kubernetes Objects Using Imperative Commands"
+  },
+  {
+   "a": "concepts/resource-management/dynamic-resource-allocation/dra-api#5",
+   "b": "reference/kubernetes-api/resource/resource-claim-template-v1#3",
+   "shared_entity": "ResourceClaimTemplate",
+   "a_title": "DRA API Objects",
+   "b_title": "ResourceClaimTemplate"
+  },
+  {
+   "a": "reference/access-authn-authz/admission-controllers#8",
+   "b": "reference/access-authn-authz/psp-to-pod-security-standards#0",
+   "shared_entity": "PodSecurity",
+   "a_title": "Admission Control in Kubernetes",
+   "b_title": "Mapping PodSecurityPolicies to Pod Security Standards"
+  },
+  {
+   "a": "reference/kubectl/generated/kubectl_debug#0",
+   "b": "tutorials/services/source-ip#0",
+   "shared_entity": "--image",
+   "a_title": "kubectl debug",
+   "b_title": "Using Source IP"
+  },
+  {
+   "a": "reference/access-authn-authz/admission-controllers#6",
+   "b": "reference/kubernetes-api/definitions/owner-reference-v1-meta#0",
+   "shared_entity": "blockOwnerDeletion",
+   "a_title": "Admission Control in Kubernetes",
+   "b_title": "OwnerReference"
+  },
+  {
+   "a": "reference/kubectl#0",
+   "b": "setup/best-practices/certificates#3",
+   "shared_entity": "KUBECONFIG",
+   "a_title": "Command line tool (kubectl)",
+   "b_title": "PKI certificates and requirements"
+  },
+  {
+   "a": "reference/kubernetes-api/core/pod-v1#20",
+   "b": "tasks/extend-kubernetes/setup-konnectivity#2",
+   "shared_entity": "livenessProbe",
+   "a_title": "Pod",
+   "b_title": "Set up Konnectivity service"
+  },
+  {
+   "a": "concepts/containers/images#0",
+   "b": "reference/glossary/pod-template#0",
+   "shared_entity": "PodTemplate",
+   "a_title": "Images",
+   "b_title": "PodTemplate"
+  },
+  {
+   "a": "concepts/resource-management/dynamic-resource-allocation/dra-api#2",
+   "b": "concepts/resource-management/dynamic-resource-allocation/how-dra-works#1",
+   "shared_entity": "ResourceClaims",
+   "a_title": "DRA API Objects",
+   "b_title": "How DRA Works"
+  },
+  {
+   "a": "reference/config-api/client-authentication.v1beta1#0",
+   "b": "reference/config-api/kube-scheduler-config.v1#5",
+   "shared_entity": "PEM-encoded",
+   "a_title": "Client Authentication (v1beta1)",
+   "b_title": "kube-scheduler Configuration (v1)"
+  }
+ ],
+ "reserve": [
+  {
+   "a": "concepts/workloads/pods/dynamic-containers#2",
+   "b": "tasks/administer-cluster/topology-manager#0",
+   "shared_entity": "BestEffort",
+   "a_title": "Dynamic Containers",
+   "b_title": "Control Topology Management Policies on a node"
+  },
+  {
+   "a": "reference/command-line-tools-reference/kube-apiserver#2",
+   "b": "reference/command-line-tools-reference/kube-scheduler#1",
+   "shared_entity": "--authentication-token-webhook-cache-ttl",
+   "a_title": "kube-apiserver",
+   "b_title": "kube-scheduler"
+  },
+  {
+   "a": "reference/command-line-tools-reference/kube-apiserver#5",
+   "b": "tasks/administer-cluster/compress-data#13",
+   "shared_entity": "--event-ttl",
+   "a_title": "kube-apiserver",
+   "b_title": "Compressing API Data at Rest"
+  },
+  {
+   "a": "concepts/policy/resource-quotas#3",
+   "b": "reference/kubernetes-api/apiextensions/custom-resource-definition-v1#6",
+   "shared_entity": "CustomResourceDefinition",
+   "a_title": "Resource Quotas",
+   "b_title": "CustomResourceDefinition"
+  },
+  {
+   "a": "reference/kubernetes-api/definitions/typed-local-object-reference-v1beta1-scheduling#0",
+   "b": "reference/kubernetes-api/scheduling/workload-v1beta1#0",
+   "shared_entity": "TypedLocalObjectReference",
+   "a_title": "TypedLocalObjectReference",
+   "b_title": "Workload"
+  },
+  {
+   "a": "reference/command-line-tools-reference/feature-gates/DRAAdminAccess#0",
+   "b": "reference/kubernetes-api/core/pod-v1#35",
+   "shared_entity": "ResourceClaimTemplate",
+   "a_title": "DRAAdminAccess",
+   "b_title": "Pod"
+  }
+ ]
+}
